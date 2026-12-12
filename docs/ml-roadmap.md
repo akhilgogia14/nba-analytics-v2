@@ -9,7 +9,7 @@ After each step I give you a **Where we are** block: what is finished, what is i
 | # | Step | Status |
 |---|---|---|
 | 1 | Model contract | In review (PR #114) |
-| 2 | Prediction log, started with the baseline | Not started |
+| 2 | Prediction log, started with the baseline | In progress: design decided (2a), append-only build mode done (2b); table, gates, tests and first run to come |
 | 3 | `ml_features` table and the leakage test | Not started |
 | 4 | Frozen datasets and time-based folds | Not started |
 | 5 | Experiment harness (reproduces the baseline's numbers) | Not started |
@@ -31,7 +31,7 @@ After each step I give you a **Where we are** block: what is finished, what is i
 
 ## Step 2: Start the prediction log, with the baseline
 **Why first:** a log of predictions made *before* games cannot be created honestly afterward. Starting it now with the baseline gives a real track record by the time a model is ready.
-**Rule I propose (you confirm):** a prediction for a game date is only accepted if it was made on an earlier Eastern-time day (the source has no tip-off time, so "the day before" is a rule we can prove). The daily job therefore predicts tomorrow's games, never today's.
+**Decided 2026-12-12 (owner):** predictions are made whenever new data arrives, as stamped versions up to tip-off; the score uses the last version before tip-off. Tip-off comes from `injury_report.game_time` (Eastern time) and fails closed: no time, no scoring. Players: averaging 20+ minutes over their previous 10 games, at least 10 career games, and played in one of their team's last 10. The baseline logs the 10th to 90th percentile of the last 10 games as `baseline-v1`. The log is protected by the Delta `appendOnly` setting plus gates.
 **I do:** design the append-only `predictions` table (player, game, stat, predicted number, 10th and 90th values, which baseline version, when it was made, data version); a gold PySpark step in the daily job that fills it; gates (no duplicates, nothing made on or after the game date, no empty numbers); tests; a view joining predictions to results.
 **You do:** (1) approve the table design and the "which players" rule I show you; (2) re-run the Databricks login if I report it expired; (3) approve the exact grant statement for the app to read the table, if we need one; (4) merge the PR; (5) after the next job run, check the row counts with me.
 **Verify:** next morning, rows exist for tomorrow's games; no row has a made-at date on or after its game date; a second run adds no duplicates.
