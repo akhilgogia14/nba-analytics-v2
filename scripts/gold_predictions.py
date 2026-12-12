@@ -12,6 +12,7 @@ game, given that he plays, made before tip-off. The range is the 10th to 90th pe
     each game further back counting 0.75 of the one after it; before that, the half-and-half blend. The same rule as the page.
 Players: last-10 minutes average 20 or more (the rotation), at least 10 games, and he played in one of his team's last 10 games.
 
+Horizon: games today and on the next 2 Eastern days only.
 Tip-off: from the newest injury_report row of the game (game_time like '07:00 (ET)', no AM or PM; read as PM, noon as 12).
 FAIL CLOSED: a version is written only if now is before a known tip-off, or, when no tip-off is known, if the game is on a
 later Eastern-time day than today. made_at is a fixed literal for the whole run (never current_timestamp()), so the
@@ -38,6 +39,7 @@ BLEND_WEIGHT = 0.5          # share of the last-10 average
 MINUTES_DECAY = 0.25        # weight (1 - 0.25) per game further back
 MINUTES_MIN_SEASON_GAMES = 5
 TEAM_RECENT_GAMES = 10
+HORIZON_DAYS = 2            # only games today and on the next 2 Eastern days; a prediction months ahead is noise
 NY = "America/New_York"
 OUTPUT_COLUMNS = ["person_id", "game_id", "stat", "model_version", "made_at", "game_date", "game_type", "team_id",
                   "opponent_team_id", "is_home", "player_name", "pred", "p10", "p90", "tipoff_utc", "l10_minutes", "data_through"]
@@ -63,7 +65,8 @@ def transform(form: DataFrame, games: DataFrame, slate: DataFrame, tips: DataFra
 
     # ---- upcoming regular-season games with both teams known, one row per team (the player's side)
     up = slate.filter((F.col("game_type") == "regular-season") & (~F.col("is_final")) & (F.col("home_team_id") > 0)
-                      & (F.col("away_team_id") > 0) & (F.col("game_date") >= today_et))
+                      & (F.col("away_team_id") > 0) & (F.col("game_date") >= today_et)
+                      & (F.col("game_date") <= F.date_add(today_et, HORIZON_DAYS)))
     sides = (up.select("game_id", "game_date", "game_type", F.col("home_team_id").alias("team_id"),
                        F.col("away_team_id").alias("opponent_team_id"), F.lit(True).alias("is_home"))
              .unionByName(up.select("game_id", "game_date", "game_type", F.col("away_team_id").alias("team_id"),

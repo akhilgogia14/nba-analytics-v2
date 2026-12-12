@@ -175,3 +175,9 @@ def test_each_gate_fires_on_its_own_corruption(spark, gate, corrupt):
     df, slate, psg, _ = clean_log(spark)
     res = gate_results(spark, corrupt(df), slate, psg)
     assert res[gate] > 0, (gate, res)
+
+
+def test_only_games_within_the_horizon_are_predicted(spark):
+    slate = slate_rows([("near", date(2026, 11, 15), 1, 2), ("edge", date(2026, 11, 15), 2, 1), ("far", date(2026, 11, 16), 1, 2)])
+    out = run(spark, form_rows(1, 1, 30.0), minutes_games(1, [30.0] * 12), slate)
+    assert {r["game_id"] for r in out} == {"near", "edge"}   # Nov 13 is today: the 15th is 2 days out, the 16th is 3
