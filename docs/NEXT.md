@@ -2,6 +2,9 @@
 
 Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older items are history). Do these in order, one step at a time, in teaching mode (see CLAUDE.md). Stop after each step.
 
+## 2026-12-12 status
+- Daily sync failed from Nov 19 (bronze key check tripped by one old snapshot): fixed in release 093. After merge, re-run `daily-sync` and check the Cup games. Still open: the app stops itself after ~8h and GitHub drops scheduled runs; Slack webhook secret is not set.
+
 ## Done (details in the files named)
 - Source spike and data-quality checks: `docs/spike-findings.md`, release 001.
 - Databricks CLI installed and logged in; read-only inventory of v1; two stopped v1 apps deleted: `docs/v1-inventory.md`.

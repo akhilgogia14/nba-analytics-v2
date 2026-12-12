@@ -91,8 +91,22 @@ def test_count_check_looks_at_one_version_when_given():
 
 def test_append_key_check_is_within_one_version():
     sql = b.key_check_sql("s.t", ["team_id"], "append")
-    assert "count(DISTINCT team_id, _source_file, _sha256)" in sql
+    assert "count(DISTINCT team_id, _source_file)" in sql
+    assert "max(_loaded_at) OVER (PARTITION BY _source_file)" in sql   # newest version of each file only
     assert "_source_file" not in b.key_check_sql("s.t", ["team_id"])
+    assert "QUALIFY" not in b.key_check_sql("s.t", ["team_id"])
+
+
+class _Db:
+    def __init__(self, err): self.err = err
+    def run(self, stmt): raise RuntimeError(self.err)
+
+
+def test_state_read_failure_is_not_mistaken_for_a_missing_table():
+    assert b.bronze_state(_Db("[TABLE_OR_VIEW_NOT_FOUND] The table cannot be found"), "s.t") is None
+    import pytest
+    with pytest.raises(RuntimeError):
+        b.bronze_state(_Db("Error: The request could not be processed by the warehouse."), "s.t")
 
 
 def test_mode_picks_the_right_classifier():
