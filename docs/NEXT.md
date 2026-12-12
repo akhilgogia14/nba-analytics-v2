@@ -10,6 +10,7 @@ Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older 
 
 ## Backlog (owner parked, 2026-12-12)
 - **External trigger for the workflows.** GitHub drops scheduled runs, so the app stops (Free Edition stops it after ~8h) and syncs run about 3 a day. Plan: a free outside scheduler (cron-job.org) POSTs to the GitHub `workflow_dispatch` endpoint for `deploy-app.yml` every 4 hours and `daily-sync.yml` hourly 14:00-23:00 UTC (`force_silver` false). Needs a fine-grained GitHub token (this repo only, Actions: read and write only, 1 year), stored only in the scheduler. Owner makes the token and account; Claude then checks the runs. Until then, restart the app by hand: `gh workflow run deploy-app.yml`.
+- **Mobile and wide-screen pass (owner parked 2026-12-12).** The app has the viewport tag and fluid layouts but only 8 of 39 components have breakpoint rules, and phones were only checked in desktop Chrome. Plan: (1) screenshot every page at 390, 768 and 1,440 px and list problems (no code changes), (2) fix the worst on phones (switcher, charts, tap targets, tables), (3) use the width on desktop. Needs the app running locally against real data, or the deployed app.
 - Slack webhook secret (`SLACK_WEBHOOK_URL`) is not set, so failed syncs send no message.
 - Cup quarterfinals (Dec 8-9) are not in the NBA schedule source (only the Dec 11 game is); would need another source.
 
