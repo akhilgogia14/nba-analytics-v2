@@ -5,6 +5,11 @@ Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older 
 ## 2026-12-12 status
 - Daily sync failed from Nov 19 (bronze key check tripped by one old snapshot): fixed in release 093. After merge, re-run `daily-sync` and check the Cup games. Still open: the app stops itself after ~8h and GitHub drops scheduled runs; Slack webhook secret is not set.
 
+## Backlog (owner parked, 2026-12-12)
+- **External trigger for the workflows.** GitHub drops scheduled runs, so the app stops (Free Edition stops it after ~8h) and syncs run about 3 a day. Plan: a free outside scheduler (cron-job.org) POSTs to the GitHub `workflow_dispatch` endpoint for `deploy-app.yml` every 4 hours and `daily-sync.yml` hourly 14:00-23:00 UTC (`force_silver` false). Needs a fine-grained GitHub token (this repo only, Actions: read and write only, 1 year), stored only in the scheduler. Owner makes the token and account; Claude then checks the runs. Until then, restart the app by hand: `gh workflow run deploy-app.yml`.
+- Slack webhook secret (`SLACK_WEBHOOK_URL`) is not set, so failed syncs send no message.
+- Cup quarterfinals (Dec 8-9) are not in the NBA schedule source (only the Dec 11 game is); would need another source.
+
 ## Done (details in the files named)
 - Source spike and data-quality checks: `docs/spike-findings.md`, release 001.
 - Databricks CLI installed and logged in; read-only inventory of v1; two stopped v1 apps deleted: `docs/v1-inventory.md`.
