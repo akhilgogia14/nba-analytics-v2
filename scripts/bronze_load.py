@@ -118,10 +118,13 @@ def count_check_sql(table, uri, sha=None):
 
 def key_check_sql(table, key_cols, mode="replace"):
     """One row: total rows, distinct keys, rows with a NULL key part.
-    Append tables hold several versions of a file, so uniqueness is checked within one version."""
-    cols = ", ".join(key_cols + (["_source_file", "_sha256"] if mode == "append" else []))
+    Append tables hold several versions of a file. Only the NEWEST version of each file is checked: older versions are
+    history and never feed silver, so one bad old snapshot (Nov 19 2026: 12 players listed twice) must not block loading forever."""
+    cols = ", ".join(key_cols + (["_source_file"] if mode == "append" else []))
     anynull = " OR ".join(f"{c} IS NULL" for c in key_cols)
-    return (f"SELECT count(*), count(DISTINCT {cols}), sum(CASE WHEN {anynull} THEN 1 ELSE 0 END) FROM {table}")
+    src = table if mode != "append" else (
+        f"(SELECT * FROM {table} QUALIFY _loaded_at = max(_loaded_at) OVER (PARTITION BY _source_file))")
+    return (f"SELECT count(*), count(DISTINCT {cols}), sum(CASE WHEN {anynull} THEN 1 ELSE 0 END) FROM {src}")
 
 
 # ---------- Databricks (SQL statements API through the CLI) ----------
@@ -180,8 +183,12 @@ def bronze_state(db, table):
     """{file uri: [checksums]} or None if the table does not exist yet."""
     try:
         cols = [r[0] for r in db.run(f"DESCRIBE TABLE {table}")]
-    except RuntimeError:
-        return None
+    except RuntimeError as e:
+        # Only "the table does not exist yet" means a first load. Any other failure (warehouse down, auth) must stop the run:
+        # returning None here made every file look NEW and hid the real error (Dec 2026 outage).
+        if "TABLE_OR_VIEW_NOT_FOUND" in str(e) or "cannot be found" in str(e):
+            return None
+        raise
     if "_sha256" not in cols:
         rows = db.run(f"SELECT _source_file, CAST(NULL AS STRING), count(*) FROM {table} GROUP BY 1")
     else:
