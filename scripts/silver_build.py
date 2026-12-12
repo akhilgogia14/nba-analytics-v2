@@ -86,13 +86,17 @@ def failing_gates(rows):
     return [(name, int(bad)) for name, bad in rows if int(bad) != 0]
 
 
-def create_sql(table, select_sql):
-    return (f"CREATE TABLE IF NOT EXISTS {table} TBLPROPERTIES (delta.enableChangeDataFeed = true) AS "
+def create_sql(table, select_sql, append_only=False):
+    props = "delta.enableChangeDataFeed = true" + (", delta.appendOnly = true" if append_only else "")
+    return (f"CREATE TABLE IF NOT EXISTS {table} TBLPROPERTIES ({props}) AS "
             f"SELECT * FROM ({source_sql(select_sql)}) WHERE 1 = 0")
 
 
-def merge_sql(table, select_sql, key):
+def merge_sql(table, select_sql, key, append_only=False):
     on = " AND ".join(f"t.{k} <=> s.{k}" for k in key)  # <=> is NULL-safe equality
+    if append_only:  # a log: insert new rows, never touch existing ones
+        return (f"MERGE INTO {table} t USING ({source_sql(select_sql)}) s ON {on}\n"
+                "WHEN NOT MATCHED THEN INSERT *")
     return (f"MERGE INTO {table} t USING ({source_sql(select_sql)}) s ON {on}\n"
             "WHEN MATCHED AND t._row_hash <> s._row_hash THEN UPDATE SET *\n"
             "WHEN NOT MATCHED THEN INSERT *\n"
@@ -180,6 +184,7 @@ def build(db, name, cfg, execute, allow_large_delete=False, sql_root=SQL_ROOT):
     schema = schema_for(layer)
     sql_dir = sql_root / layer
     table = f"{schema}.{name}"
+    append = cfg.get("append_only", False)  # a log table: insert only, never update or delete
     if cfg.get("python"):
         spark = getattr(db, "spark", None)
         if spark is None:
@@ -210,12 +215,13 @@ def build(db, name, cfg, execute, allow_large_delete=False, sql_root=SQL_ROOT):
     except RuntimeError:
         exists = False
     if exists:
-        ins, upd, dele = [int(x) for x in db.run(plan_sql(table, select_sql, cfg["key"]))[0]]
-        print(f"MERGE would: insert {ins:,}, update {upd:,}, delete {dele:,}")
-        existing = int(db.run(f"SELECT count(*) FROM {table}")[0][0])
-        if delete_guard_trips(dele, existing) and not allow_large_delete:
-            sys.exit(f"Stopping: the MERGE would delete {dele:,} of {existing:,} rows "
-                     f"(more than {MAX_DELETE_FRACTION:.0%}). Look at bronze first; re-run with --allow-large-delete if it is right.")
+        if not append:
+            ins, upd, dele = [int(x) for x in db.run(plan_sql(table, select_sql, cfg["key"]))[0]]
+            print(f"MERGE would: insert {ins:,}, update {upd:,}, delete {dele:,}")
+            existing = int(db.run(f"SELECT count(*) FROM {table}")[0][0])
+            if delete_guard_trips(dele, existing) and not allow_large_delete:
+                sys.exit(f"Stopping: the MERGE would delete {dele:,} of {existing:,} rows "
+                         f"(more than {MAX_DELETE_FRACTION:.0%}). Look at bronze first; re-run with --allow-large-delete if it is right.")
     else:
         print(f"Table {table} does not exist yet; it {'will be' if execute else 'would be'} created and filled with {src_rows:,} rows.")
     if not execute:
@@ -225,13 +231,19 @@ def build(db, name, cfg, execute, allow_large_delete=False, sql_root=SQL_ROOT):
     run_id = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
     version_before = table_version(db, table) if exists else None
     db.run(f"CREATE SCHEMA IF NOT EXISTS {schema}")
-    db.run(create_sql(table, select_sql))
-    db.run(merge_sql(table, select_sql, cfg["key"]))
+    db.run(create_sql(table, select_sql, append))
+    db.run(merge_sql(table, select_sql, cfg["key"], append))
     version_after = table_version(db, table)
     in_table = int(db.run(f"SELECT count(*) FROM {table}")[0][0])
     bad = failing_gates(db.run(gates_sql(gates_text, table)))
     print(f"Table rows: {in_table:,} (source {src_rows:,}) | gates on table: " + ("all pass" if not bad else f"FAILED {bad}"))
-    if in_table != src_rows or bad:
+    if append:  # the log keeps history, so check that every source row landed rather than table == source
+        on = " AND ".join(f"t.{k} <=> s.{k}" for k in cfg["key"])
+        missing = int(db.run(f"SELECT count(*) FROM ({source_sql(select_sql)}) s LEFT ANTI JOIN {table} t ON {on}")[0][0])
+        row_ok = missing == 0
+    else:
+        row_ok = in_table == src_rows
+    if not row_ok or bad:
         sys.exit(f"FAILED: {layer} table {name} does not match the source rows or a gate failed.")
 
     # what this run changed, from the change feed

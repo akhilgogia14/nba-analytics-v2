@@ -196,3 +196,12 @@ def test_every_silver_table_comes_before_every_gold_table():
 def test_schema_for_layer_and_log_tables_follow_the_layer():
     assert s.schema_for("gold") == "workspace.nba_v2_gold"
     assert all("nba_v2_gold." in q for q in s.create_log_tables_sql(s.schema_for("gold")))
+
+
+def test_append_only_table_is_protected_and_never_updates_or_deletes():
+    assert "delta.appendOnly = true" in s.create_sql("s.t", SEL, True)
+    assert "appendOnly" not in s.create_sql("s.t", SEL)
+    m = s.merge_sql("s.t", SEL, ["game_id"], True)
+    assert "INSERT" in m and "UPDATE" not in m and "DELETE" not in m
+    # the normal merge is unchanged
+    assert "UPDATE SET *" in s.merge_sql("s.t", SEL, ["game_id"]) and "THEN DELETE" in s.merge_sql("s.t", SEL, ["game_id"])
