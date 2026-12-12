@@ -9,7 +9,7 @@ After each step I give you a **Where we are** block: what is finished, what is i
 | # | Step | Status |
 |---|---|---|
 | 1 | Model contract | In review (PR #114) |
-| 2 | Prediction log, started with the baseline | In progress: design decided (2a), append-only build mode done (2b); table, gates, tests and first run to come |
+| 2 | Prediction log, started with the baseline | In progress: design (2a) and append-only build mode (2b) merged; baseline predictor, gates and tests built (2c-2e, PR open); first job run to come (2g) |
 | 3 | `ml_features` table and the leakage test | Not started |
 | 4 | Frozen datasets and time-based folds | Not started |
 | 5 | Experiment harness (reproduces the baseline's numbers) | Not started |

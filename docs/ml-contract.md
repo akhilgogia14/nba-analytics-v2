@@ -10,7 +10,7 @@ Status: **agreed by the owner on 2026-11-22**, except the items marked **(my cal
 - **Wave 2, later:** 3-pointers, blocks, steals (small counts, they need count models, and the back-test found nothing beats the long-run average by much).
 - **Not covered yet:** combined stats (points + rebounds + assists and so on), playoffs, whether he plays at all, and games with fewer than 10 earlier games (rookies, long returns).
 - **Output for each prediction:** a point forecast (one number) and a **10th to 90th percentile range**, the same "middle 80%" language the Predictions page uses.
-- **Players covered:** all players with at least 10 earlier games. Every report also shows **rotation players** (average of at least 20 minutes over their previous 10 games) on their own.
+- **Players covered (changed 2026-12-12):** the **rotation**: players averaging at least 20 minutes over their previous 10 games, with at least 10 earlier games, who played in one of their team's last 10 games. The rotation is the **primary group** for the promotion gate. Reports also show all players with at least 10 earlier games, for information only.
 
 ## 2. The baseline a model must beat (the champion at the start)
 | Stat | Baseline | Held-out average miss (MAE, all players) |
@@ -30,9 +30,9 @@ These are measured on 2025-26 and 2026-27 games (29,923 games on 2026-11-19). Th
 - Each run records the data version (the Delta table version it read) and the git commit.
 
 ## 4. The promotion gate (all must pass for a model to replace the baseline)
-1. **Accuracy (agreed):** average miss at least **1% lower** than the baseline on the final test, all players, with the **paired 95% confidence interval** of the per-game difference **excluding zero** (a real gain, not luck).
-2. **No group worse (agreed):** no group may be more than **1% worse** than the baseline: rotation players, each minutes band (under 10, 10 to 20, 20 to 30, 30 and up), and each season on its own.
-3. **Honest ranges (my call):** the 10th to 90th range must contain the actual result **between 77% and 83%** of the time on the final test, overall and for rotation players. The report also shows its width next to the page's last-10 min-to-max range.
+1. **Accuracy (agreed, group changed 2026-12-12):** average miss at least **1% lower** than the baseline on the final test, **rotation players**, with the **paired 95% confidence interval** of the per-game difference **excluding zero** (a real gain, not luck).
+2. **No group worse (agreed):** no group may be more than **1% worse** than the baseline: each minutes band (under 10, 10 to 20, 20 to 30, 30 and up), and each season on its own.
+3. **Honest ranges (my call):** the 10th to 90th range must contain the actual result **between 77% and 83%** of the time on the final test, for rotation players (and shown for all players). The report also shows its width next to the page's last-10 min-to-max range.
 4. **Integrity (my call):** the leakage test passes; a rerun with the same data version, code and seed gives the same metrics; the data version and commit are recorded.
 5. **Written up (my call):** a model card (what it is, what it is good and bad at, the numbers above) is committed with it.
 
@@ -50,13 +50,13 @@ If no model passes, **the baseline stays champion**. That is a documented result
 - No tuning on the final test. No editing this contract after seeing results.
 
 ## 7. How the system behaves in production (details set in later steps)
-- Predictions are stored **before tip-off and never edited**, then joined to results to give an honest track record.
+- Predictions are stored **before tip-off and never edited**, then joined to results to give an honest track record. They are added as stamped versions whenever the numbers change, up to tip-off; the score uses the last version made before tip-off. Tip-off comes from `injury_report.game_time` (Eastern time, no AM or PM, read as PM). **Fail closed:** a version is only written if now is before a known tip-off, or, with no tip-off known, the game is on a later Eastern-time day. The log table is created with Delta's `appendOnly` setting (the database refuses edits and deletes) and every run checks gates.
 - The app always shows the baseline; the model's forecast shows beside it only after it passes the gate.
 - If the champion's rolling error is worse than the baseline's for a set stretch, the app falls back to the baseline automatically. The thresholds are set in the monitoring step and added here with the owner's approval **(my call)**.
 
 ## 8. Open items
 - Injury and "who is out" data (in bronze, unused) is the biggest feature not yet built.
-- Writing predictions needs a writable table and a permission change; the exact statement is shown to the owner first.
+- The daily job writes the log (it already writes gold), so the app only needs read access later; the job identity is confirmed in step 2g.
 - Databricks Free Edition limits for MLflow, the model registry and serving are to be verified in the docs before the registry step (`docs/MODELING.md`).
 
 ## 9. Decision log
@@ -65,5 +65,9 @@ If no model passes, **the baseline stays champion**. That is a documented result
 | 2026-11-22 | First stats: points, rebounds, assists, minutes | Owner |
 | 2026-11-22 | Range: 10th to 90th percentile | Owner |
 | 2026-11-22 | Promotion bar: at least 1% lower error, interval excludes zero, no group more than 1% worse | Owner |
-| 2026-11-22 | Players: all, with rotation players reported separately | Owner |
+| 2026-11-22 | Players: all, with rotation players reported separately | Owner (replaced 2026-12-12, below) |
 | 2026-11-22 | Splits, coverage band 77 to 83%, integrity checks, model card, monitoring thresholds later | Claude's call, for owner review |
+| 2026-12-12 | Players: the rotation (20+ minutes over the previous 10 games, 10+ games, played in a team's last 10) is the primary group for the gate; all players reported only | Owner |
+| 2026-12-12 | Predict whenever new data arrives, as stamped versions up to tip-off; score on the last version before tip-off; tip-off from injury_report, fail closed | Owner |
+| 2026-12-12 | Baseline logs the 10th to 90th percentile of the last 10 games as `baseline-v1` | Owner |
+| 2026-12-12 | The log is protected by Delta `appendOnly` plus gates | Owner |

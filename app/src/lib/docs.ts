@@ -40,6 +40,7 @@ const INT = 'whole number'
 const DEC = 'decimal'
 const BOOL = 'yes / no'
 const DATE = 'date'
+const TIME = 'date and time'
 const col = (name: string, type: string, meaning: string): Col => ({ name, type, meaning })
 
 const SEASON = col('season', INT, 'The season by its END year: 2027 means the 2026-27 season.')
@@ -309,6 +310,39 @@ const GOLD: DocTable[] = [
       SEASON_LABEL,
       col('player_name', TEXT, "The player's name."),
       col('position', TEXT, 'The listed position: G, F, C, G-F, F-C, C-F or F-G.'),
+      ROW_HASH,
+    ],
+  },
+  {
+    layer: 'gold',
+    name: 'predictions',
+    grain: 'One row per player, upcoming game, stat and version (a version is one moment the prediction was made).',
+    key: ['person_id', 'game_id', 'stat', 'model_version', 'made_at'],
+    purpose: 'The permanent log of baseline predictions, written before each game so the track record can be checked honestly later. Rows are only ever added; the database refuses edits and deletes.',
+    usedBy: 'Not read by a page yet (the track record comes in a later step)',
+    from: ['player_form', 'player_season_games', 'game_slate', 'injury_report'],
+    notes: [
+      'Only rotation players (about 20 or more minutes over their last 10 games, at least 10 games, played in one of their team\'s last 10) are predicted, for regular-season games, and only for points, rebounds, assists and minutes.',
+      'A new version is added only when the numbers change. A version made on or after the known tip-off is never written; with no tip-off known, the game must be on a later Eastern-time day.',
+    ],
+    columns: [
+      col('person_id', INT, "The league's id for the player."),
+      col('game_id', TEXT, "The league's id for the game."),
+      col('stat', TEXT, 'Which stat: pts, reb, ast or minutes.'),
+      col('model_version', TEXT, 'Which model made it. baseline-v1 is the half-and-half blend of last-10 and season averages (a weighted average for minutes).'),
+      col('made_at', TIME, 'When this version was made (UTC).'),
+      col('game_date', DATE, 'The date of the game.'),
+      GAME_TYPE,
+      col('team_id', INT, "The player's team."),
+      col('opponent_team_id', INT, 'The other team.'),
+      col('is_home', BOOL, "Yes if the player's team is at home."),
+      col('player_name', TEXT, "The player's name."),
+      col('pred', DEC, 'The predicted number.'),
+      col('p10', DEC, 'The 10th percentile of his last 10 games (the low end of the range).'),
+      col('p90', DEC, 'The 90th percentile of his last 10 games (the high end of the range).'),
+      col('tipoff_utc', TIME, 'The tip-off, when known (UTC). Empty if it was not known when this version was made.'),
+      col('l10_minutes', DEC, 'His average minutes over his last 10 games (the rotation test).'),
+      col('data_through', DATE, 'The date of the newest finished game the numbers include.'),
       ROW_HASH,
     ],
   },

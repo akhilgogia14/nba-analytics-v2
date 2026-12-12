@@ -55,6 +55,7 @@ TABLES = {
     "team_game_log": {"key": ["team_id", "game_id"], "layer": "gold", "python": "gold_team_game_log"},
     "game_slate": {"key": ["game_id"], "layer": "gold", "python": "gold_game_slate"},
     "game_context": {"key": ["team_id", "game_id"], "layer": "gold", "python": "gold_game_context"},
+    "predictions": {"key": ["person_id", "game_id", "stat", "model_version", "made_at"], "layer": "gold", "python": "gold_predictions", "append_only": True},
     "player_season_position": {"key": ["person_id", "season"], "layer": "gold", "python": "gold_player_season_position"},
 }
 MAX_DELETE_FRACTION = 0.01
@@ -201,6 +202,9 @@ def build(db, name, cfg, execute, allow_large_delete=False, sql_root=SQL_ROOT):
     print(f"{'EXECUTE' if execute else 'DRY RUN'} | {layer} {name}\n")
 
     src_rows = int(db.run(f"SELECT count(*) FROM ({source_sql(select_sql)})")[0][0])
+    if src_rows == 0 and append:  # a log with nothing new to add is a normal quiet day
+        print("Source rows: 0. Nothing new to append; the log is unchanged.")
+        return
     if src_rows == 0:
         sys.exit(f"Stopping: the SELECT for {name} returned 0 rows (is bronze empty?).")
     print(f"Source rows: {src_rows:,}")
