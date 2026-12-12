@@ -3,7 +3,7 @@
 Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older items are history). Do these in order, one step at a time, in teaching mode (see CLAUDE.md). Stop after each step.
 
 ## ML track (docs/ml-roadmap.md)
-- Step 2 (prediction log): design, append-only mode (release 094) and the baseline predictor with gates and tests (release 095) built. First job run done 2026-12-12 (gates pass, append-only on); it logged too far ahead (54,592 rows), so release 096 limits it to 2 days. Next: drop and rebuild the table (needs owner yes), check three daily runs.
+- Step 2 (prediction log): design, append-only mode (release 094) and the baseline predictor with gates and tests (release 095) built. First job run done 2026-12-12 (gates pass, append-only on); it logged too far ahead (54,592 rows), so release 096 limits it to 2 days. Table dropped and rebuilt 2026-12-12 with the 2-day horizon: 1,576 rows for 25 games, 500 with tip-offs, gates pass. Next: confirm three consecutive daily runs add rows and pass, then Step 3 (`ml_features`).
 
 ## 2026-12-12 status
 - Daily sync failed from Nov 19 (bronze key check tripped by one old snapshot): fixed in release 093. After merge, re-run `daily-sync` and check the Cup games. Still open: the app stops itself after ~8h and GitHub drops scheduled runs; Slack webhook secret is not set.

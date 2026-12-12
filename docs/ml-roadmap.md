@@ -9,7 +9,7 @@ After each step I give you a **Where we are** block: what is finished, what is i
 | # | Step | Status |
 |---|---|---|
 | 1 | Model contract | In review (PR #114) |
-| 2 | Prediction log, started with the baseline | In progress: design (2a) and append-only build mode (2b) merged; baseline predictor, gates and tests built (2c-2e, PR open); first job run to come (2g) |
+| 2 | Prediction log, started with the baseline | Built and running (first clean run 2026-12-12: 1,576 rows, 394 players-per-game slots over 3 days, gates pass). Finishes after three consecutive daily runs add rows and pass the gates |
 | 3 | `ml_features` table and the leakage test | Not started |
 | 4 | Frozen datasets and time-based folds | Not started |
 | 5 | Experiment harness (reproduces the baseline's numbers) | Not started |
