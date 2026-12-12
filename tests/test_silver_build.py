@@ -205,3 +205,8 @@ def test_append_only_table_is_protected_and_never_updates_or_deletes():
     assert "INSERT" in m and "UPDATE" not in m and "DELETE" not in m
     # the normal merge is unchanged
     assert "UPDATE SET *" in s.merge_sql("s.t", SEL, ["game_id"]) and "THEN DELETE" in s.merge_sql("s.t", SEL, ["game_id"])
+
+
+def test_gates_with_their_own_with_clause_are_merged_into_one_with():
+    q = s.gates_on_source(SEL, "WITH b AS (SELECT 1 AS x)\nSELECT 'k' AS gate, count(*) AS bad FROM {T} JOIN b ON true")
+    assert q.count("WITH ") == 1 and "silver_src AS (" in q and ",\nb AS (SELECT 1 AS x)" in q

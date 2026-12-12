@@ -57,6 +57,7 @@ TABLES = {
     "game_context": {"key": ["team_id", "game_id"], "layer": "gold", "python": "gold_game_context"},
     "predictions": {"key": ["person_id", "game_id", "stat", "model_version", "made_at"], "layer": "gold", "python": "gold_predictions", "append_only": True},
     "player_season_position": {"key": ["person_id", "season"], "layer": "gold", "python": "gold_player_season_position"},
+    "ml_features": {"key": ["person_id", "game_id"], "layer": "gold", "python": "gold_ml_features"},
 }
 MAX_DELETE_FRACTION = 0.01
 MAX_EXAMPLES = 5
@@ -79,7 +80,11 @@ def gates_sql(gates_text, source):
 
 
 def gates_on_source(select_sql, gates_text):
-    return f"WITH silver_src AS ({strip_comments(select_sql)})\n" + gates_sql(gates_text, "silver_src")
+    gates = gates_sql(gates_text, "silver_src")
+    head = f"WITH silver_src AS ({strip_comments(select_sql)})"
+    if gates.upper().startswith("WITH "):   # a gates file with its own WITH clauses: one WITH, comma-joined
+        return head + ",\n" + gates[5:]
+    return head + "\n" + gates
 
 
 def failing_gates(rows):

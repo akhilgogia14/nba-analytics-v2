@@ -3,6 +3,7 @@
 Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older items are history). Do these in order, one step at a time, in teaching mode (see CLAUDE.md). Stop after each step.
 
 ## ML track (docs/ml-roadmap.md)
+- Step 3 (`ml_features`, release 097): table, 14 gates, leakage test and a real-data dry run (108,559 rows, all gates 0) built. Next: merge, first job build together, then Step 4. Step 3b (injury features) is later.
 - Step 2 (prediction log): design, append-only mode (release 094) and the baseline predictor with gates and tests (release 095) built. First job run done 2026-12-12 (gates pass, append-only on); it logged too far ahead (54,592 rows), so release 096 limits it to 2 days. Table dropped and rebuilt 2026-12-12 with the 2-day horizon: 1,576 rows for 25 games, 500 with tip-offs, gates pass. Next: confirm three consecutive daily runs add rows and pass, then Step 3 (`ml_features`).
 
 ## 2026-12-12 status
