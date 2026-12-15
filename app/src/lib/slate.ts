@@ -86,3 +86,54 @@ export function averagesTitle(a: SlateAverage | undefined): string {
   if (!a || a.games === 0) return 'No games yet'
   return `Average points per game over ${a.games} game${a.games === 1 ? '' : 's'}${a.seasonLabel ? ` in ${a.seasonLabel}` : ''}`
 }
+
+// ---- the "why" line under a game that has not been played
+
+/** Ranks need a few games behind them; a team with fewer is left out of the ranking and the line says nothing. */
+export const WHY_MIN_GAMES = 5
+/** An offense-vs-defense gap of at least this many places (of 30) is called out as a mismatch; below it the line says the matchup is balanced. */
+export const WHY_NOTABLE_GAP = 8
+
+/** "Spurs", "Trail Blazers": the team name without its city (every NBA nickname is one word except Trail Blazers). */
+export function nickname(fullName: string): string {
+  if (fullName.endsWith('Trail Blazers')) return 'Trail Blazers'
+  return fullName.split(' ').at(-1) ?? fullName
+}
+
+/** 1 = best. Offense: most points scored. Defense: fewest points allowed. A tie shares the better place. Only teams with enough games count. */
+function rankings(averages: Record<string, SlateAverage>) {
+  const teams = Object.entries(averages).filter(([, a]) => a.games >= WHY_MIN_GAMES && a.pts !== null && a.allowed !== null)
+  const place = (code: string, value: number, better: (a: number, b: number) => boolean, pick: (a: SlateAverage) => number) =>
+    1 + teams.filter(([c, a]) => c !== code && better(pick(a), value)).length
+  return {
+    n: teams.length,
+    offense: (code: string) => { const a = averages[code]; return teams.some(([c]) => c === code) && a.pts !== null ? place(code, a.pts, (x, y) => x > y, (t) => t.pts as number) : null },
+    defense: (code: string) => { const a = averages[code]; return teams.some(([c]) => c === code) && a.allowed !== null ? place(code, a.allowed, (x, y) => x < y, (t) => t.allowed as number) : null },
+  }
+}
+
+export type WhyLine = { lead: string; text: string }
+
+/**
+ * One plain sentence about how the two teams' scoring lines up, from season averages (facts, not a forecast): the offense with the
+ * biggest edge over the opposing defense. The gap is how many places better the offense ranks than the defense it meets. Null for a
+ * finished game, or when either team has too few games to rank.
+ */
+export function whyLine(g: SlateGame, averages: Record<string, SlateAverage>): WhyLine | null {
+  if (g.isFinal) return null
+  const r = rankings(averages)
+  const sides = [
+    { off: g.away, def: g.home, offName: g.awayName, defName: g.homeName },
+    { off: g.home, def: g.away, offName: g.homeName, defName: g.awayName },
+  ].flatMap((s) => {
+    const o = r.offense(s.off)
+    const d = r.defense(s.def)
+    return o === null || d === null ? [] : [{ ...s, o, d, gap: d - o }]
+  })
+  if (sides.length < 2) return null
+  const best = sides.reduce((a, b) => (b.gap > a.gap ? b : a))
+  const pts = averages[best.off].pts as number
+  const allowed = averages[best.def].allowed as number
+  const text = `The ${nickname(best.offName)}' offense ranks ${ordinal(best.o)} of ${r.n} (${pts.toFixed(1)} a game); the ${nickname(best.defName)}' defense ranks ${ordinal(best.d)} (allows ${allowed.toFixed(1)}).`
+  return { lead: best.gap >= WHY_NOTABLE_GAP ? 'Offense vs defense.' : 'Balanced scoring matchup.', text }
+}

@@ -7,7 +7,7 @@ import { teamLabel } from './lib/format.ts'
 import { GAME_TYPE_OPTIONS } from './lib/gameType.ts'
 import { chartPalette } from './lib/hex.ts'
 import { hashFor } from './lib/pages.ts'
-import { averagesText, averagesTitle, chipsFor, dateHeading, easternDate, emptyText, gameStatus, shiftDate, winner } from './lib/slate.ts'
+import { averagesText, averagesTitle, chipsFor, dateHeading, easternDate, emptyText, gameStatus, shiftDate, whyLine, winner } from './lib/slate.ts'
 import { panelStyle, pillClass, pillStyle } from './lib/styles.ts'
 import { readableOn } from './lib/teams.ts'
 import { teamLook } from './lib/teamTheme.ts'
@@ -82,6 +82,7 @@ function Side({ code, opp, name, pts, won, final, avg }: { code: string; opp: st
 
 function GameCard({ g, averages }: { g: SlateGame; averages: Record<string, SlateAverage> }) {
   const w = winner(g)
+  const why = whyLine(g, averages)
   return (
     <section className="flex flex-col gap-3 rounded-[18px] border border-(--border) bg-(--panel) p-5" style={panelStyle}>
       <Side code={g.away} opp={g.home} name={g.awayName} pts={g.awayPts} won={w === 'away'} final={g.isFinal} avg={averages[g.away]} />
@@ -93,6 +94,11 @@ function GameCard({ g, averages }: { g: SlateGame; averages: Record<string, Slat
       </div>
       <Side code={g.home} opp={g.away} name={g.homeName} pts={g.homePts} won={w === 'home'} final={g.isFinal} avg={averages[g.home]} />
       <Chips code={g.home} context={g.homeContext} isHome />
+      {why && (
+        <p className="m-0 border-t border-(--border) pt-3 text-[14px] leading-snug text-(--muted)" data-why>
+          <strong className="text-(--text)">{why.lead}</strong> {why.text}
+        </p>
+      )}
     </section>
   )
 }
