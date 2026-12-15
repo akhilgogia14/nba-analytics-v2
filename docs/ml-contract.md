@@ -16,7 +16,7 @@ Status: **agreed by the owner on 2026-11-22**, except the items marked **(my cal
 | Stat | Baseline | Held-out average miss (MAE, all players) |
 |---|---|---|
 | Points | 50/50 blend of last-10 and season averages | 4.665 |
-| Rebounds | same blend | 1.916 |
+| Rebounds | same blend | 1.917 |
 | Assists | same blend | 1.364 |
 | Minutes | weighted average of recent games (release 087) | 4.915 |
 
@@ -72,3 +72,4 @@ If no model passes, **the baseline stays champion**. That is a documented result
 | 2026-12-12 | Baseline logs the 10th to 90th percentile of the last 10 games as `baseline-v1` | Owner |
 | 2026-12-12 | The log is protected by Delta `appendOnly` plus gates | Owner |
 | 2026-12-15 | Folds: 2 blocks per season (H1 Oct-Dec, H2 Jan on); five expanding-window tuning folds over 2022-23 to 2024-25 (fold 1 thin, kept); final test = 2025-26 on, model trained once on tuning data and not retrained inside the window; frozen datasets are append-only copies with a manifest (version, row count, fingerprint, commit) | Owner |
+| 2026-12-15 | Baseline rebounds miss corrected from 1.916 to 1.917: 1.916 was the back-test's earlier run (29,823 games); its rerun on 29,923 games, and the harness on the frozen data, give 1.9167 | Owner |
