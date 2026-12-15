@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { dateWithYear, shortDate } from '../lib/format.ts'
 import { behindTile, fmtGame, fmtOutlook, headlineTiles, missBand, missBandText, typicalMiss, type Behind, type BehindRow, type OutlookStat, type Views } from '../lib/outlook.ts'
+import { confidence, formLine, headlineSentence, selectionLabel, tileView, type GameFilter } from '../lib/outlookFilters.ts'
+import { summarize } from '../lib/outlook.ts'
 import { panelStyle } from '../lib/styles.ts'
+
+const HOT = 'rgba(255, 138, 61, 0.14)'
+const COLD = 'rgba(74, 163, 255, 0.14)'
 
 /** The games behind one stat: one line each with a bar scaled to his highest figure, and whether it counts in the last 10, the season, or both. */
 function GameRows({ rows, newestSeason, showWindows }: { rows: BehindRow[]; newestSeason: string; showWindows: boolean }) {
@@ -92,8 +97,22 @@ function BehindPanel({ b, band, opp, onClose, pick }: { b: Behind; band: ReturnT
  * lowest to highest of his last 10 games. The figures are the same ones the full table and the charts show further down. Click a
  * tile to see the games behind it.
  */
-export function OutlookHeadline({ views, opp = null, pickFor }: { views: Views; opp?: string | null; pickFor?: (stat: OutlookStat, base: number | null) => ReactNode }) {
+export function OutlookHeadline({
+  views, shown = views, filter, name = '', filters, opp = null, pickFor,
+}: {
+  views: Views
+  /** The games to show under each number (the filtered ones); the baseline always comes from `views`. */
+  shown?: Views
+  filter?: GameFilter
+  name?: string
+  filters?: ReactNode
+  opp?: string | null
+  pickFor?: (stat: OutlookStat, base: number | null) => ReactNode
+}) {
   const tiles = headlineTiles(views)
+  const base = (k: OutlookStat) => tiles.find((t) => t.key === k)?.base ?? null
+  const sentence = name ? headlineSentence(name, { pts: base('pts'), reb: base('reb'), ast: base('ast'), minutes: base('minutes') }) : null
+  const form = formLine(summarize(views.last10, 'pts'), summarize(views.season, 'pts'))
   const [open, setOpen] = useState<OutlookStat | null>(null)
   const band = missBand(views)
   const panel = useRef<HTMLDivElement>(null)
@@ -106,30 +125,50 @@ export function OutlookHeadline({ views, opp = null, pickFor }: { views: Views; 
       <h2 className="m-0 text-[20px] font-semibold tracking-tight" style={{ fontFamily: 'var(--display)' }}>
         What to expect
       </h2>
-      <p className="m-0 max-w-3xl text-[14px] leading-relaxed text-(--muted)">
-        Baseline: half his last-10 average, half his season average. It is a plain starting point, not a model, and it uses past games only (injuries and
-        minutes changes are not in it). Minutes use a weighted average instead, with the newest games counting most. Typical miss is for {missBandText(band)}. Click a tile to see the games behind it.
-      </p>
+      {sentence && (
+        <p className="m-0 max-w-3xl text-[17px] leading-snug font-semibold" data-headline>
+          {sentence}
+          {form && <span className="block text-[15px] font-medium text-(--muted)">{form}</span>}
+        </p>
+      )}
+      {filters}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(128px,100%),1fr))] gap-3">
-        {tiles.map((t) => (
+        {tiles.map((t) => {
+          const tv = tileView(shown, views, t.key)
+          const conf = confidence(t.base, t.miss, t.games)
+          const sel = filter ? selectionLabel(filter) : `last ${t.games}`
+          return (
           <button
             key={t.key}
             type="button"
             aria-expanded={open === t.key}
             onClick={() => setOpen((k) => (k === t.key ? null : t.key))}
             className="flex cursor-pointer flex-col gap-1 rounded-2xl border border-(--border) bg-transparent px-4 py-3 text-left text-(--text)"
-            style={open === t.key ? { borderColor: 'var(--accent)' } : undefined}
+            style={{ ...(open === t.key ? { borderColor: 'var(--accent)' } : null), background: tv.trend ? (tv.trend.direction === 'hot' ? HOT : COLD) : undefined }}
           >
             <div className="text-xs font-semibold tracking-wider text-(--muted) uppercase">{t.label}</div>
             <div className="text-[34px] leading-none font-semibold tracking-tight text-(--num)" style={{ fontFamily: 'var(--display)' }}>
               {fmtOutlook(t.base, t.digits)}
             </div>
+            {conf && <div className="text-[13px] font-semibold" data-confidence>{conf}</div>}
             <div className="text-[13px] text-(--muted)">typical miss ±{fmtOutlook(t.miss, t.digits)}</div>
-            <div className="text-[13px] text-(--muted)">
-              {t.lo === null || t.hi === null ? 'no recent games' : `last ${t.games}: ${fmtGame(t.lo)} to ${fmtGame(t.hi)}`}
+            <div className="text-[13px] text-(--muted)" data-selection>
+              {tv.thin ?? (tv.sel ? `${sel}: ${fmtGame(tv.sel.min)} to ${fmtGame(tv.sel.max)}, avg ${fmtOutlook(tv.sel.avg, t.digits)}` : 'no games')}
+              {tv.thin && tv.sel ? `: avg ${fmtOutlook(tv.sel.avg, t.digits)}` : ''}
             </div>
+            {tv.trend && (
+              <div className="text-[13px] font-semibold" data-trend>
+                {tv.trend.direction === 'hot' ? '▲ hot' : '▼ cold'} {tv.trend.delta > 0 ? '+' : ''}
+                {tv.trend.delta.toFixed(1)} vs season
+              </div>
+            )}
           </button>
-        ))}
+          )
+        })}
+        <p className="col-span-full m-0 text-[13px] text-(--muted)">
+          The big number is the baseline: half his last-10 average, half his season average (minutes use a weighted average). It does not change with the filters; the
+          range, average and shading under it do. Typical miss is for {missBandText(band)}. Click a tile to see the games behind the baseline.
+        </p>
       </div>
       {open && (
         <div ref={panel} className="scroll-mt-4">

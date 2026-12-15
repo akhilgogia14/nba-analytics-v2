@@ -10,7 +10,7 @@ After each step I give you a **Where we are** block: what is finished, what is i
 |---|---|---|
 | 1 | Model contract | In review (PR #114) |
 | 2 | Prediction log, started with the baseline | Built and running (first clean run 2026-12-12: 1,576 rows, 394 players-per-game slots over 3 days, gates pass). Finishes after three consecutive daily runs add rows and pass the gates |
-| 3 | `ml_features` table and the leakage test | Built, PR open: table, 14 gates and the leakage test pass; first job run to come |
+| 3 | `ml_features` table and the leakage test | Done 2026-12-15: merged (PR #122), built by the job (108,559 rows, 14 gates pass, 249 position warnings) |
 | 4 | Frozen datasets and time-based folds | Not started |
 | 5 | Experiment harness (reproduces the baseline's numbers) | Not started |
 | 6 | First models | Not started |

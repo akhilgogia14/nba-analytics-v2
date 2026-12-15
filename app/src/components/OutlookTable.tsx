@@ -1,4 +1,5 @@
 import { OUTLOOK_STATS, VIEWS, baselineFor, fmtGame, fmtOutlook, missBand, missBandText, summarize, typicalMiss, type ViewKey, type Views } from '../lib/outlook.ts'
+import { DEFAULT_FILTER, rowLabels, type GameFilter } from '../lib/outlookFilters.ts'
 import { panelStyle } from '../lib/styles.ts'
 import { ScrollX } from './ScrollX.tsx'
 
@@ -10,9 +11,10 @@ const SUB = ['Min', 'Avg', 'Max'] as const
  * The next-game table: one row per stat, the baseline figure first, then the lowest, average and highest of each of the three views
  * of his past games. The "vs opponent" columns are muted: in the v1 back-test opponent history added almost nothing to the plain blend.
  */
-export function OutlookTable({ views, opp }: { views: Views; opp: string | null }) {
+export function OutlookTable({ views, shown = views, filter = DEFAULT_FILTER, opp }: { views: Views; shown?: Views; filter?: GameFilter; opp: string | null }) {
   const band = missBand(views)
-  const label = (k: ViewKey) => (k === 'opponent' ? (opp ? `Last 10 vs ${opp}` : 'Last 10 vs opponent') : (VIEWS.find((v) => v.key === k)?.label ?? k))
+  const names = rowLabels(filter, opp)
+  const label = (k: ViewKey) => names[k]
   return (
     <details className="group rounded-[18px] border border-(--border) bg-(--panel) p-5" style={panelStyle}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
@@ -52,7 +54,7 @@ export function OutlookTable({ views, opp }: { views: Views; opp: string | null 
               <th rowSpan={2} className={`${head} align-bottom`}>Typical miss</th>
               {VIEWS.map((v) => (
                 <th key={v.key} colSpan={3} scope="colgroup" className={`${head} border-l border-(--border) text-center${v.key === 'opponent' ? ' opacity-70' : ''}`}>
-                  {label(v.key)} ({views[v.key].length})
+                  {label(v.key)} ({shown[v.key].length})
                 </th>
               ))}
             </tr>
@@ -68,7 +70,7 @@ export function OutlookTable({ views, opp }: { views: Views; opp: string | null 
           </thead>
           <tbody>
             {OUTLOOK_STATS.map((s) => {
-              const sums = Object.fromEntries(VIEWS.map((v) => [v.key, summarize(views[v.key], s.key)])) as Record<ViewKey, ReturnType<typeof summarize>>
+              const sums = Object.fromEntries(VIEWS.map((v) => [v.key, summarize(shown[v.key], s.key)])) as Record<ViewKey, ReturnType<typeof summarize>>
               const base = baselineFor(views, s.key)
               return (
                 <tr key={s.key} className="border-t border-(--border)">
@@ -83,7 +85,7 @@ export function OutlookTable({ views, opp }: { views: Views; opp: string | null 
                     if (!sum) {
                       return (
                         <td key={v.key} colSpan={3} className={`${cell} border-l border-(--border) text-center text-(--muted)`}>
-                          {views[v.key].length === 0 ? 'no games' : 'no data'}
+                          {shown[v.key].length === 0 ? 'no games' : 'no data'}
                         </td>
                       )
                     }

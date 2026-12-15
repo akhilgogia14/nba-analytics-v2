@@ -26,9 +26,9 @@ const gameLabel = (g: OutlookGame): string => `${shortDate(g.date)} ${g.isHome ?
  * lowest to the highest value in any view, widened a little, and always including the baseline. If every value is the same the
  * scale is widened by one unit each way so nothing divides by zero.
  */
-export function chartLayout(views: Views, stat: OutlookStat, pad = CHART_PAD): ChartLayout {
+export function chartLayout(views: Views, stat: OutlookStat, pad = CHART_PAD, baseViews: Views = views): ChartLayout {
   const sums = Object.fromEntries(VIEWS.map((v) => [v.key, summarize(views[v.key], stat)])) as Record<ViewKey, ReturnType<typeof summarize>>
-  const base = baselineFor(views, stat)
+  const base = baselineFor(baseViews, stat) // the baseline always comes from the unfiltered games (the page's filters change what is shown, not the baseline)
   const all = VIEWS.flatMap((v) => views[v.key].map((g) => g.values[stat]).filter((x): x is number => x !== null))
   if (base !== null) all.push(base)
   if (all.length === 0) return { lo: 0, hi: 0, baselineX: null, rows: VIEWS.map((v) => ({ key: v.key, games: views[v.key].length, minX: null, avgX: null, maxX: null, dots: [] })) }

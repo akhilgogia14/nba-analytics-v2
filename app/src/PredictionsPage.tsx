@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { fetchMeetings, fetchPlayerContext, fetchPlayers, fetchRecent, fetchSeason, fetchTeams } from './api.ts'
 import { AddPick } from './components/AddPick.tsx'
 import { CourtBackground } from './components/CourtBackground.tsx'
+import { OutlookFilters } from './components/OutlookFilters.tsx'
 import { OutlookCharts } from './components/OutlookCharts.tsx'
 import { OutlookHeadline } from './components/OutlookHeadline.tsx'
 import { OutlookTable } from './components/OutlookTable.tsx'
@@ -9,6 +10,7 @@ import { PageSwitch } from './components/PageSwitch.tsx'
 import { nextGameFacts } from './lib/context.ts'
 import { shortDate, teamLabel } from './lib/format.ts'
 import { chartPalette } from './lib/hex.ts'
+import { DEFAULT_FILTER, filterViews } from './lib/outlookFilters.ts'
 import { fromMeeting, fromRecent, seasonGames, type Views } from './lib/outlook.ts'
 import { oppFromHash, parseHash, playerFromHash, rememberTeam } from './lib/pages.ts'
 import { PICK_STATS } from './lib/picks.ts'
@@ -41,6 +43,7 @@ export default function PredictionsPage() {
   const [views, setViews] = useState<Views | null>(null)
   const [addrOpp] = useState(() => oppFromHash(window.location.hash)) // an opponent chosen on another page (the address), used for the vs-opponent row
   const [oppUsed, setOppUsed] = useState<string | null>(null) // the opponent the third row is about: the address one, else his next opponent
+  const [filter, setFilter] = useState(DEFAULT_FILTER) // which games to show (the baseline never changes with it); kept when the player changes
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
 
@@ -131,6 +134,7 @@ export default function PredictionsPage() {
   } as CSSProperties
 
   const playerName = players?.find((pl) => pl.id === playerId)?.name ?? ''
+  const shown = useMemo(() => (views ? filterViews(views, filter) : null), [views, filter])
 
   return (
     <div className="relative isolate min-h-screen px-6 pt-8 pb-14" style={rootStyle}>
@@ -186,7 +190,7 @@ export default function PredictionsPage() {
           {!error && !views && <div className="text-sm text-(--muted)">Loading... the database may be waking up, which can take up to a minute.</div>}
         </div>
 
-        {views && (
+        {views && shown && (
           <div key={playerId} className="stagger contents">
             <section className="flex flex-col gap-2 rounded-[18px] border border-(--border) bg-(--panel) p-5" style={panelStyle}>
               <div className="text-xs font-semibold tracking-widest text-(--accent) uppercase">Next game</div>
@@ -215,6 +219,10 @@ export default function PredictionsPage() {
             </section>
             <OutlookHeadline
               views={views}
+              shown={shown}
+              filter={filter}
+              name={playerName}
+              filters={<OutlookFilters filter={filter} onChange={setFilter} />}
               opp={oppUsed}
               pickFor={
                 next
@@ -225,8 +233,8 @@ export default function PredictionsPage() {
                   : undefined
               }
             />
-            <OutlookTable views={views} opp={oppUsed} />
-            <OutlookCharts views={views} opp={oppUsed} />
+            <OutlookTable views={views} shown={shown} filter={filter} opp={oppUsed} />
+            <OutlookCharts views={views} shown={shown} filter={filter} opp={oppUsed} />
           </div>
         )}
       </div>
