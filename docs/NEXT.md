@@ -3,6 +3,7 @@
 Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older items are history). Do these in order, one step at a time, in teaching mode (see CLAUDE.md). Stop after each step.
 
 ## ML track (docs/ml-roadmap.md)
+- Step 6, model 3 (gbm-miss, release 104): built, PR open. All-player misses 1.2-2.4% lower, rotation 0.8-1.9% lower (points 0.77% is under the 1% bar); no group worse. Next: model 4 (minutes in two stages), on the owner's go.
 - Step 6, model 2 (quantile-range, release 103): built, PR open. Range coverage 64-76% -> 78-86% for rotation players; pinball loss ~10% lower on all stats. Next: model 3 (gradient boosting on the miss), on the owner's go.
 - Step 6, model 1 (ridge-miss, release 102): built, PR open. No gain over the baseline (points 0.03% worse; rotation +0.14%). Next: model 2, quantile range, on the owner's go.
 - Step 5 (experiment harness, release 101): built, PR open. Baseline reproduced and logged to MLflow (experiment `/Shared/nba-analytics-v2-ml`). Open for the owner: approve correcting the contract's rebounds figure 1.916 to 1.917; delete the smoke-test experiment `/Shared/nba-analytics-v2-smoke-test`. Finding for step 6: the baseline's 10th-90th range covers only 64-76% of rotation results (contract band for a model: 77-83%). Next: Step 6 (first models), on "go step 6".
