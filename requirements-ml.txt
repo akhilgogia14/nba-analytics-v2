@@ -1,0 +1,9 @@
+# Model track only (docs/ml-roadmap.md). Separate from requirements.txt so the daily job's environment is untouched.
+# Install: uv pip install -r requirements-ml.txt
+pandas==3.1.2
+numpy==2.5.5
+scipy==1.18.1
+pyarrow==26.0.1
+mlflow-skinny==3.18.1
+databricks-sql-connector==4.11.0
+databricks-sdk==0.176.0
