@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { OUTLOOK_STATS, VIEWS, baselineFor, fmtGame, fmtOutlook, missBand, summarize, typicalMiss, type OutlookStat, type Views } from '../lib/outlook.ts'
+import { OUTLOOK_STATS, baselineFor, fmtGame, fmtOutlook, missBand, summarize, typicalMiss, type OutlookStat, type Views } from '../lib/outlook.ts'
 import { CHART_PAD, ROW_HEIGHT, chartLayout, dotGroups, tipGames } from '../lib/outlookChart.ts'
+import { DEFAULT_FILTER, rowLabels, thinNote, type GameFilter } from '../lib/outlookFilters.ts'
 import { panelStyle } from '../lib/styles.ts'
 
 /** One stat: three rows on a shared scale, each a line from his lowest to his highest, a dot for every game, a tick at the average, and a dashed line at the baseline. */
-function StatChart({ views, stat, label, digits, opp }: { views: Views; stat: OutlookStat; label: string; digits: number; opp: string | null }) {
-  const layout = chartLayout(views, stat)
+function StatChart({ views, shown, filter, stat, label, digits, opp }: { views: Views; shown: Views; filter: GameFilter; stat: OutlookStat; label: string; digits: number; opp: string | null }) {
+  const layout = chartLayout(shown, stat, undefined, views) // the dots follow the filters; the baseline line never does
   const [active, setActive] = useState<{ row: number; value: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
   // a tap or click elsewhere closes the tooltip (touch has no mouse-leave)
@@ -18,10 +19,11 @@ function StatChart({ views, stat, label, digits, opp }: { views: Views; stat: Ou
   const base = baselineFor(views, stat)
   const miss = typicalMiss(stat, missBand(views))
   const height = layout.rows.length * ROW_HEIGHT
-  const rowName = (key: string) => (key === 'opponent' ? (opp ? `vs ${opp}` : 'vs opponent') : (VIEWS.find((v) => v.key === key)?.label.replace('Last 10 games', 'Last 10').replace('This season', 'Season') ?? key))
+  const names = rowLabels(filter, opp, true)
+  const rowName = (key: string) => names[key as keyof typeof names] ?? key
   const summary = `${label}. Baseline ${fmtOutlook(base, digits)}, typical miss ${fmtOutlook(miss, digits)}. ${layout.rows
     .map((r) => {
-      const s = summarize(views[r.key], stat)
+      const s = summarize(shown[r.key], stat)
       return s ? `${rowName(r.key)}: low ${fmtGame(s.min)}, average ${fmtOutlook(s.avg, digits)}, high ${fmtGame(s.max)} over ${r.games} games` : `${rowName(r.key)}: no games`
     })
     .join('. ')}.`
@@ -34,7 +36,7 @@ function StatChart({ views, stat, label, digits, opp }: { views: Views; stat: Ou
         </span>
       </div>
       <div className="flex gap-2">
-        <div className="flex w-[72px] shrink-0 flex-col text-xs text-(--muted)" aria-hidden="true">
+        <div className="flex w-[84px] shrink-0 flex-col text-xs text-(--muted)" aria-hidden="true">
           {layout.rows.map((r) => (
             <div key={r.key} className="flex items-center" style={{ height: ROW_HEIGHT }}>
               {rowName(r.key)}
@@ -105,7 +107,7 @@ function StatChart({ views, stat, label, digits, opp }: { views: Views; stat: Ou
         </svg>
         </div>
       </div>
-      <div className="flex justify-between pl-[80px] text-[11px] text-(--muted) tabular-nums" aria-hidden="true">
+      <div className="flex justify-between pl-[92px] text-[11px] text-(--muted) tabular-nums" aria-hidden="true">
         <span>{fmtGame(layout.lo)}</span>
         <span>{fmtGame(layout.hi)}</span>
       </div>
@@ -118,7 +120,8 @@ function StatChart({ views, stat, label, digits, opp }: { views: Views; stat: Ou
  * opponent) on one shared scale, so how much the views agree is visible at a glance. A dot is one game (hover, tap or tab to it for the date and
  * the number), the thick line runs from his lowest to his highest, the white tick is the average, and the dashed line is the baseline.
  */
-export function OutlookCharts({ views, opp }: { views: Views; opp: string | null }) {
+export function OutlookCharts({ views, shown = views, filter = DEFAULT_FILTER, opp }: { views: Views; shown?: Views; filter?: GameFilter; opp: string | null }) {
+  const thin = thinNote(shown.last10.length)
   return (
     <section className="flex flex-col gap-3 rounded-[18px] border border-(--border) bg-(--panel) p-5" style={panelStyle}>
       <h2 className="m-0 text-[20px] font-semibold tracking-tight" style={{ fontFamily: 'var(--display)' }}>
@@ -126,11 +129,12 @@ export function OutlookCharts({ views, opp }: { views: Views; opp: string | null
       </h2>
       <div className="text-[13px] text-(--muted)">
         Each dot is one game. The bar runs from his lowest to his highest game, the white tick is his average and the dashed line is the baseline. The three rows share one
-        scale, so they compare directly.
+        scale, so they compare directly. The filters above change the dots; the baseline line stays where it is.
+        {thin && <strong className="text-(--text)"> The top row has {thin} under the current filter.</strong>}
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {OUTLOOK_STATS.map((s) => (
-          <StatChart key={s.key} views={views} stat={s.key} label={s.label} digits={s.digits} opp={opp} />
+          <StatChart key={s.key} views={views} shown={shown} filter={filter} stat={s.key} label={s.label} digits={s.digits} opp={opp} />
         ))}
       </div>
     </section>
