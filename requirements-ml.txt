@@ -7,3 +7,4 @@ pyarrow==26.0.1
 mlflow-skinny==3.18.1
 databricks-sql-connector==4.11.0
 databricks-sdk==0.176.0
+scikit-learn==1.10.0

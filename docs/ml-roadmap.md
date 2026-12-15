@@ -13,7 +13,7 @@ After each step I give you a **Where we are** block: what is finished, what is i
 | 3 | `ml_features` table and the leakage test | Done 2026-12-15: merged (PR #122), built by the job (108,559 rows, 14 gates pass, 249 position warnings) |
 | 4 | Frozen datasets and time-based folds | Built, PR open: folds module, freeze script, 25 tests; `v1` frozen (see release 100) |
 | 5 | Experiment harness (reproduces the baseline's numbers) | Built, PR open: harness, metrics, 23 tests; baseline run logged to MLflow; reproduces all four misses (rebounds 1.917, see release 101) |
-| 6 | First models | Not started |
+| 6 | First models | In progress: ridge-miss done (PR open, no gain over baseline); quantile, gradient boosting, two-stage minutes to come |
 | 7 | Validation gate and model card | Not started |
 | 8 | Registry, batch scoring, show it in the app | Not started |
 | 9 | Monitoring, alerts, automatic fallback | Not started |

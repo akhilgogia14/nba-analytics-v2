@@ -166,12 +166,24 @@ def log_run(model, tuning: TuningResult, final: pd.DataFrame | None, manifest: d
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["baseline"], help="the model to run (more are added in step 6)")
+    ap.add_argument("what", choices=["baseline", "ridge"], help="the model to run")
     ap.add_argument("--dataset", default="v1")
     ap.add_argument("--no-log", action="store_true", help="do not log to MLflow")
     args = ap.parse_args(argv)
     import ml_data
     df, manifest = ml_data.load_dataset(args.dataset)
+    if args.what == "ridge":
+        import ml_models
+        base = run_tuning(BaselineModel(), df).pooled
+        for alpha in ml_models.ALPHAS:     # every setting tried is logged; chosen on the tuning folds only, the final test stays locked
+            model = ml_models.RidgeMiss(alpha)
+            tuning = run_tuning(model, df)
+            for stat in mm.STATS:
+                r = mm.paired(base, tuning.pooled, stat)
+                print(f"{model.name:18s} {stat:8s} mae {r['mae_cand']:.4f} vs {r['mae_base']:.4f}  {r['improvement']*100:+.2f}%  CI of diff [{r['ci_lo']:+.4f}, {r['ci_hi']:+.4f}]")
+            if not args.no_log:
+                print("logged run", log_run(model, tuning, None, manifest))
+        return 0
     model = BaselineModel()
     tuning = run_tuning(model, df)
     final = run_final(model, df)   # allowed: the baseline needs no fitting

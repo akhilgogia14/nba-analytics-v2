@@ -3,6 +3,7 @@
 Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older items are history). Do these in order, one step at a time, in teaching mode (see CLAUDE.md). Stop after each step.
 
 ## ML track (docs/ml-roadmap.md)
+- Step 6, model 1 (ridge-miss, release 102): built, PR open. No gain over the baseline (points 0.03% worse; rotation +0.14%). Next: model 2, quantile range, on the owner's go.
 - Step 5 (experiment harness, release 101): built, PR open. Baseline reproduced and logged to MLflow (experiment `/Shared/nba-analytics-v2-ml`). Open for the owner: approve correcting the contract's rebounds figure 1.916 to 1.917; delete the smoke-test experiment `/Shared/nba-analytics-v2-smoke-test`. Finding for step 6: the baseline's 10th-90th range covers only 64-76% of rotation results (contract band for a model: 77-83%). Next: Step 6 (first models), on "go step 6".
 - Step 4 (frozen datasets and folds, release 100): built, PR open. `ml_dataset_v1` is frozen (108,858 rows, pinned at `ml_features` version 9, games 2022-10-18 to 2026-12-13, 18 gates pass, fingerprint verified three ways) with a manifest row. Next: Step 5 (experiment harness, must reproduce the baseline's misses), on the owner's "go step 5".
 - Step 3 (`ml_features`, release 097): DONE 2026-12-15. Merged (PR #122) and built by the job: 108,559 rows, all 14 gates pass, 249 position warnings (players with no listed position). `position` stays (owner choice). Next: Step 4 (frozen datasets and time-based folds), on the owner's "go step 4". Step 3b (injury features) is later.
