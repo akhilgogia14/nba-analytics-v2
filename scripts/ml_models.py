@@ -48,3 +48,46 @@ class RidgeMiss:
             out[f"lo_{s}"] = rows[f"{s}_l10_p10"].astype(float).to_numpy() + miss
             out[f"hi_{s}"] = rows[f"{s}_l10_p90"].astype(float).to_numpy() + miss
         return out
+
+
+# ---- model 2: quantile range
+
+from sklearn.ensemble import HistGradientBoostingRegressor  # noqa: E402
+
+LEVELS = (0.1, 0.9)
+# (max_depth, learning_rate, max_iter): small grid, chosen on the tuning folds only
+QUANTILE_SETTINGS = ((3, 0.05, 150), (4, 0.05, 250), (6, 0.03, 250))
+
+
+def quantile_design(rows: pd.DataFrame, stat: str) -> pd.DataFrame:
+    own = [f"{stat}_{k}" for k in ("l5_mean", "l10_mean", "l10_std", "l10_p10", "l10_p90", "ew10", "season_mean")] + [f"baseline_{stat}"]
+    cols = list(dict.fromkeys(own + ["minutes_l10_mean", "is_rotation"] + CONTEXT))     # minutes_l10_mean is already in the minutes stat's own list
+    return rows[cols].apply(pd.to_numeric, errors="coerce").astype(float)
+
+
+class QuantileRange:
+    """quantile-range: the 10th and 90th values of the game's result, learned directly (gradient boosting with the quantile loss: it is penalized
+    for being above the result 10% of the time, and 90% for the low end), one model per stat and end. The point forecast stays the baseline's, so this
+    model is judged on the range (coverage near 80%, narrow) and not on the average miss."""
+    needs_fit = True
+
+    def __init__(self, depth: int = 3, lr: float = 0.05, iters: int = 150, seed: int = 0):
+        self.depth, self.lr, self.iters, self.seed = depth, lr, iters, seed
+        self.name = f"quantile-range-d{depth}-i{iters}"
+        self.models: dict[tuple[str, float], object] = {}
+
+    def fit(self, train: pd.DataFrame) -> None:
+        for s in STATS:
+            X, y = quantile_design(train, s), train[f"label_{s}"].astype(float)
+            for q in LEVELS:
+                self.models[(s, q)] = HistGradientBoostingRegressor(loss="quantile", quantile=q, max_depth=self.depth, learning_rate=self.lr, max_iter=self.iters,
+                                                                    min_samples_leaf=100, random_state=self.seed).fit(X, y)
+
+    def predict(self, rows: pd.DataFrame) -> pd.DataFrame:
+        out = pd.DataFrame(index=rows.index)
+        for s in STATS:
+            X = quantile_design(rows, s)
+            a, b = (self.models[(s, q)].predict(X) for q in LEVELS)
+            out[f"pred_{s}"] = rows[f"baseline_{s}"].astype(float).to_numpy()
+            out[f"lo_{s}"], out[f"hi_{s}"] = np.minimum(a, b), np.maximum(a, b)     # the two ends may cross on rare rows; keep low below high
+        return out

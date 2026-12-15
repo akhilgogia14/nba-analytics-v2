@@ -17,6 +17,10 @@ def with_context(df, seed=1, signal=0.0):
     rng = np.random.default_rng(seed)
     for c in mo.CONTEXT:
         df[c] = rng.normal(size=len(df))
+    for st in mm.STATS:                                       # the rolling columns the quantile model reads
+        for k in ("l5_mean", "l10_mean", "ew10", "season_mean"):
+            df[f"{st}_{k}"] = df[f"baseline_{st}"] + rng.normal(0, 1, len(df))
+        df[f"{st}_l10_std"] = np.abs(rng.normal(4, 1, len(df)))
     df["days_rest"] = df["days_rest"].where(rng.random(len(df)) > 0.1)        # some gaps, as in the real data
     df["label_pts"] = df["label_pts"] + signal * df["is_home"]
     return df
@@ -56,3 +60,27 @@ def test_final_test_stays_locked_for_it_and_runs_repeat():
         h.run_final(mo.RidgeMiss(), df)
     a, b = h.run_tuning(mo.RidgeMiss(10), df).pooled, h.run_tuning(mo.RidgeMiss(10), df).pooled
     pd.testing.assert_frame_equal(a, b)
+
+
+def test_quantile_range_covers_about_eighty_percent_where_the_baseline_range_does_not():
+    rng = np.random.default_rng(5)
+    df = with_context(make_df(per_block=80))
+    for s in mm.STATS:                                    # results spread around the forecast by 6 units, but the baseline's own range claims +-4
+        df[f"label_{s}"] = df[f"baseline_{s}"] + rng.normal(0, 6, len(df))
+    qr = mo.QuantileRange(3, 0.1, 60)
+    base = mm.mae_table(h.run_tuning(h.BaselineModel(), df).pooled).set_index(["group", "stat"])
+    res = mm.mae_table(h.run_tuning(qr, df).pooled).set_index(["group", "stat"])
+    assert base.loc[("all", "pts"), "coverage"] < 0.6
+    assert 0.7 < res.loc[("all", "pts"), "coverage"] < 0.9
+
+
+def test_quantile_range_keeps_the_baseline_point_forecast_and_an_ordered_range_and_stays_locked():
+    df = with_context(make_df())
+    qr = mo.QuantileRange(3, 0.1, 30)
+    qr.fit(df[df["block"] < 3])
+    te = df[df["block"] == 4]
+    p = qr.predict(te)
+    assert np.array_equal(p["pred_ast"].to_numpy(), te["baseline_ast"].astype(float).to_numpy())
+    assert all((p[f"hi_{s}"] >= p[f"lo_{s}"]).all() for s in mm.STATS) and not p.isna().any().any()
+    with pytest.raises(h.FinalTestLocked):
+        h.run_final(qr, df)

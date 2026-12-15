@@ -142,6 +142,7 @@ def summary_metrics(prefix: str, sc: pd.DataFrame) -> dict[str, float]:
             out[f"{prefix}_{tag}_mae_{r['stat']}"] = float(r["mae"])
             if tag == "rot" and "coverage" in r and pd.notna(r.get("coverage")):
                 out[f"{prefix}_rot_coverage_{r['stat']}"] = float(r["coverage"])
+                out[f"{prefix}_rot_pinball_{r['stat']}"] = float(r["pinball"])
     return out
 
 
@@ -166,7 +167,7 @@ def log_run(model, tuning: TuningResult, final: pd.DataFrame | None, manifest: d
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["baseline", "ridge"], help="the model to run")
+    ap.add_argument("what", choices=["baseline", "ridge", "quantile"], help="the model to run")
     ap.add_argument("--dataset", default="v1")
     ap.add_argument("--no-log", action="store_true", help="do not log to MLflow")
     args = ap.parse_args(argv)
@@ -181,6 +182,19 @@ def main(argv=None) -> int:
             for stat in mm.STATS:
                 r = mm.paired(base, tuning.pooled, stat)
                 print(f"{model.name:18s} {stat:8s} mae {r['mae_cand']:.4f} vs {r['mae_base']:.4f}  {r['improvement']*100:+.2f}%  CI of diff [{r['ci_lo']:+.4f}, {r['ci_hi']:+.4f}]")
+            if not args.no_log:
+                print("logged run", log_run(model, tuning, None, manifest))
+        return 0
+    if args.what == "quantile":
+        import ml_models
+        base = run_tuning(BaselineModel(), df).pooled
+        for depth, lr, iters in ml_models.QUANTILE_SETTINGS:
+            model = ml_models.QuantileRange(depth, lr, iters)
+            tuning = run_tuning(model, df)
+            tb, tq = mm.mae_table(base).set_index(["group", "stat"]), mm.mae_table(tuning.pooled).set_index(["group", "stat"])
+            for stat in mm.STATS:
+                print(f"{model.name:24s} {stat:8s} rotation coverage {tb.loc[('rotation', stat), 'coverage']:.3f} -> {tq.loc[('rotation', stat), 'coverage']:.3f}   "
+                      f"width {tb.loc[('rotation', stat), 'width']:.2f} -> {tq.loc[('rotation', stat), 'width']:.2f}   all-player coverage {tq.loc[('all', stat), 'coverage']:.3f}")
             if not args.no_log:
                 print("logged run", log_run(model, tuning, None, manifest))
         return 0

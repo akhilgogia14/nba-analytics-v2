@@ -108,3 +108,11 @@ def test_paired_needs_the_same_rows_and_enough_of_them():
         mm.paired(a, b, "pts")
     one = mm.paired(a, a, "pts", mask=pd.Series([True, False, False, False]))
     assert one["n"] == 1 and np.isnan(one["diff"])
+
+
+def test_pinball_is_hand_checkable_and_penalizes_bad_ranges():
+    a, lo, hi = pd.Series([10.0]), pd.Series([8.0]), pd.Series([12.0])
+    assert mm.pinball(a, lo, hi) == pytest.approx(0.1 * 2 + 0.1 * 2)          # inside: 0.1*(10-8) + (1-0.9)*(12-10)
+    assert mm.pinball(pd.Series([20.0]), lo, hi) == pytest.approx(0.1 * 12 + 0.9 * 8)   # above both ends
+    assert mm.pinball(pd.Series([0.0]), lo, hi) == pytest.approx(0.9 * 8 + 0.1 * 12)    # below both ends
+    assert mm.pinball(a, pd.Series([9.0]), pd.Series([11.0])) < mm.pinball(a, lo, hi)   # a tighter range around the result scores better
