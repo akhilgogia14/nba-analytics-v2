@@ -11,7 +11,7 @@ After each step I give you a **Where we are** block: what is finished, what is i
 | 1 | Model contract | In review (PR #114) |
 | 2 | Prediction log, started with the baseline | Built and running (first clean run 2026-12-12: 1,576 rows, 394 players-per-game slots over 3 days, gates pass). Finishes after three consecutive daily runs add rows and pass the gates |
 | 3 | `ml_features` table and the leakage test | Done 2026-12-15: merged (PR #122), built by the job (108,559 rows, 14 gates pass, 249 position warnings) |
-| 4 | Frozen datasets and time-based folds | Not started |
+| 4 | Frozen datasets and time-based folds | Built, PR open: folds module, freeze script, 25 tests; `v1` frozen (see release 100) |
 | 5 | Experiment harness (reproduces the baseline's numbers) | Not started |
 | 6 | First models | Not started |
 | 7 | Validation gate and model card | Not started |
@@ -48,6 +48,13 @@ After each step I give you a **Where we are** block: what is finished, what is i
 **I do:** a small module that cuts the feature table into the folds in the contract (tuning through 2024-25, final test from 2025-26) and records the Delta table version it read, so a run can be repeated exactly.
 **You do:** read the fold diagram I give you; confirm the test window.
 **Done when:** two runs on the same data version give identical rows.
+
+**Decisions (owner approved 2026-12-15):**
+- Each season is two blocks: H1 (October to December) and H2 (January on). Blocks are numbered from 0 (2022-23 H1).
+- Five expanding-window tuning folds: fold k trains on blocks 0 to k-1 and tests on block k (k = 1 to 5). Fold 1 is thin (10,911 training rows) and kept, labelled thin.
+- Final test = blocks 6 and up (2025-26 on), open-ended. A model is trained once on blocks 0 to 5 and scored on all of it; it is not retrained inside the test window (retraining monthly can come at step 8).
+- A frozen dataset is a copy (`ml_dataset_<id>`, append-only, never overwritten) of `ml_features` pinned at one Delta version, plus `block`, `block_label` and `split`; a manifest row records the version, row count, an order-independent fingerprint of every row, the first and last game, the git commit and the folds. A copy, not only a version number, because Databricks removes old versions on its own schedule.
+- Models are compared only inside one frozen version. Later freezes (`v2`, ...) add games.
 
 ## Step 5: The experiment harness
 **I do:** set up MLflow (after checking the Free Edition limits in the docs) and one harness that runs any model on the same features, folds and metrics.

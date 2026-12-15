@@ -71,3 +71,4 @@ If no model passes, **the baseline stays champion**. That is a documented result
 | 2026-12-12 | Predict whenever new data arrives, as stamped versions up to tip-off; score on the last version before tip-off; tip-off from injury_report, fail closed | Owner |
 | 2026-12-12 | Baseline logs the 10th to 90th percentile of the last 10 games as `baseline-v1` | Owner |
 | 2026-12-12 | The log is protected by Delta `appendOnly` plus gates | Owner |
+| 2026-12-15 | Folds: 2 blocks per season (H1 Oct-Dec, H2 Jan on); five expanding-window tuning folds over 2022-23 to 2024-25 (fold 1 thin, kept); final test = 2025-26 on, model trained once on tuning data and not retrained inside the window; frozen datasets are append-only copies with a manifest (version, row count, fingerprint, commit) | Owner |
