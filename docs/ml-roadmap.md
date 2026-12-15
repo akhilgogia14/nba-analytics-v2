@@ -12,7 +12,7 @@ After each step I give you a **Where we are** block: what is finished, what is i
 | 2 | Prediction log, started with the baseline | Built and running (first clean run 2026-12-12: 1,576 rows, 394 players-per-game slots over 3 days, gates pass). Finishes after three consecutive daily runs add rows and pass the gates |
 | 3 | `ml_features` table and the leakage test | Done 2026-12-15: merged (PR #122), built by the job (108,559 rows, 14 gates pass, 249 position warnings) |
 | 4 | Frozen datasets and time-based folds | Built, PR open: folds module, freeze script, 25 tests; `v1` frozen (see release 100) |
-| 5 | Experiment harness (reproduces the baseline's numbers) | Not started |
+| 5 | Experiment harness (reproduces the baseline's numbers) | Built, PR open: harness, metrics, 23 tests; baseline run logged to MLflow; reproduces all four misses (rebounds 1.917, see release 101) |
 | 6 | First models | Not started |
 | 7 | Validation gate and model card | Not started |
 | 8 | Registry, batch scoring, show it in the app | Not started |
@@ -61,6 +61,9 @@ After each step I give you a **Where we are** block: what is finished, what is i
 **The first test:** the harness must reproduce the baseline's known misses (points 4.665, rebounds 1.916, assists 1.364, minutes 4.915). If it does not, the harness is wrong and nothing proceeds.
 **You do:** open the MLflow page (I send the steps) and see the baseline run listed.
 **Done when:** the baseline reproduces to three decimals.
+
+**Decisions (owner approved 2026-12-15):** the harness runs on the owner's laptop and logs to the workspace's MLflow (experiment `/Shared/nba-analytics-v2-ml`); the ML packages live in `requirements-ml.txt`, apart from the daily job's; the final test is locked: only a model that needs no fitting (the baseline) can be scored on it until the validation gate unlocks it.
+**Result:** on the frozen `v1` rows to 2026-11-17 (29,922 games) the harness gives points 4.665, rebounds 1.917, assists 1.364, minutes 4.915. The contract says rebounds 1.916, a stale figure from the back-test's earlier run; its rerun table says 1.917 (proposed correction awaits the owner). One back-test game is missing from `ml_features` (a 0-minute "played" row with no player_game_log entry); adding it changes no rounded figure.
 
 ## Step 6: First models
 **I do, one at a time, reporting after each:** a linear model that predicts the miss (actual minus baseline) from the context features; a quantile model for the 10th and 90th values; gradient boosting; minutes in two stages.

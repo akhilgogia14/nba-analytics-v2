@@ -28,3 +28,6 @@ tmp/
 # Front-end app (rebuilt from package-lock.json)
 node_modules/
 app/dist/
+
+# Local caches (the model track caches frozen datasets here)
+.cache/

@@ -53,6 +53,7 @@ This file is loaded automatically each session. Keep it short and current.
 - `gh` is installed and logged in.
 - Databricks CLI: installed (v1.24.0, from the `databricks/tap` Homebrew tap). Logged in as profile `DEFAULT` on the owner's workspace; the owner runs any login.
 - R2: S3-compatible API through `boto3` (pinned in `requirements.txt`, installed in a gitignored `.venv`). Credentials are in the gitignored `.env` (names in `.env.example`); the token is scoped to `nba-bucket`. Run scripts as `.venv/bin/python scripts/<name>.py` from the repo root. Never print `.env` values.
+- Model track: `uv pip install -r requirements-ml.txt` (pandas, MLflow, SQL connector; apart from the daily job's `requirements.txt`). Harness: `DATABRICKS_WAREHOUSE_ID=<id> .venv/bin/python scripts/ml_harness.py baseline` (logs to the workspace MLflow, experiment `/Shared/nba-analytics-v2-ml`). The final test window is locked to models that need fitting until the validation gate.
 - Codex: CLI installed (0.167.0) and logged in, but used only when the owner asks (see "Release notes and review").
 - Python: `.venv` is Python 3.12 (made with `uv venv --python 3.12 .venv`, then `uv pip install -r requirements.txt -r requirements-dev.txt`). `pyspark` is installed for local tests only; local Spark tests need Java 21 and `PYSPARK_PYTHON` set (the test fixture does it). The Databricks side runs a newer Spark (4.x, ANSI mode on), so the job run is the final check. A PySpark table can only be dry-run on real data with Databricks Connect (a separate environment, not in the repo).
 
