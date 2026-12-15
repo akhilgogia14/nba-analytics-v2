@@ -49,6 +49,15 @@ def group_masks(sc: pd.DataFrame) -> dict[str, pd.Series]:
     return masks
 
 
+def pinball(actual: pd.Series, lo: pd.Series, hi: pd.Series) -> float:
+    """Pinball loss of the 10th and 90th values added together (lower is better). The low end is penalized 0.1 per unit when the result is above it and
+    0.9 when below; the high end the other way round. A range that is too narrow or too wide, or sits in the wrong place, scores worse."""
+    def one(q, pred):
+        d = actual - pred
+        return np.maximum(q * d, (q - 1) * d)
+    return float((one(0.1, lo) + one(0.9, hi)).mean())
+
+
 def mae_table(sc: pd.DataFrame) -> pd.DataFrame:
     """One row per group and stat: n, mae, bias (mean prediction minus actual), and for stats with a range: coverage (share of results inside it) and mean width."""
     rows = []
@@ -61,6 +70,7 @@ def mae_table(sc: pd.DataFrame) -> pd.DataFrame:
                 inside = (part[f"actual_{s}"] >= part[f"lo_{s}"]) & (part[f"actual_{s}"] <= part[f"hi_{s}"])
                 row["coverage"] = float(inside.mean())
                 row["width"] = float((part[f"hi_{s}"] - part[f"lo_{s}"]).mean())
+                row["pinball"] = pinball(part[f"actual_{s}"], part[f"lo_{s}"], part[f"hi_{s}"])
             rows.append(row)
     return pd.DataFrame(rows)
 
