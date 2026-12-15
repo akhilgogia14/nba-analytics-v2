@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SLATE_AVERAGES_SQL, SLATE_SQL, mapAverages, mapSlate, mapSlateGame, validDate } from '../server/slateQueries.mjs'
-import { averagesText, averagesTitle, chipsFor, dateHeading, easternDate, emptyText, gameStatus, isIsoDate, shiftDate, winner } from '../src/lib/slate.ts'
+import { WHY_NOTABLE_GAP, nickname, whyLine, averagesText, averagesTitle, chipsFor, dateHeading, easternDate, emptyText, gameStatus, isIsoDate, shiftDate, winner } from '../src/lib/slate.ts'
 import { hashFor, pageFromHash, parseHash } from '../src/lib/pages.ts'
 
 // A row in the order the SQL returns it.
@@ -180,4 +180,54 @@ test('the line under a team reads "scores 110.0 · allows 101.4", shows however 
   assert.equal(averagesTitle({ games: 14, pts: 110, allowed: 101, seasonLabel: '2026-27' }), 'Average points per game over 14 games in 2026-27')
   assert.equal(averagesTitle({ games: 1, pts: 99, allowed: 120, seasonLabel: '2026-27' }), 'Average points per game over 1 game in 2026-27')
   assert.equal(averagesTitle(undefined), 'No games yet')
+})
+
+// ---- the "why" line
+const game = (away, home, o = {}) => ({ id: 'g', date: '2026-12-15', away, home, awayName: `${away} Name`, homeName: `${home} Name`, homePts: null, awayPts: null, isFinal: false, homeWon: null, homeContext: null, awayContext: null, ...o })
+// 10 teams T1..T10: T1 scores the most (120) and T10 the least (111); T1 allows the fewest (100) and T10 the most (118)
+const league = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`T${i + 1}`, { games: 20, pts: 120 - i, allowed: 100 + 2 * i, seasonLabel: '2026-27' }]))
+
+test('nickname drops the city; Trail Blazers is the one two-word nickname', () => {
+  assert.equal(nickname('San Antonio Spurs'), 'Spurs')
+  assert.equal(nickname('Portland Trail Blazers'), 'Trail Blazers')
+  assert.equal(nickname('Philadelphia 76ers'), '76ers')
+  assert.equal(nickname('Oklahoma City Thunder'), 'Thunder')
+  assert.equal(nickname('Spurs'), 'Spurs')
+})
+
+test('why line: the offense with the biggest edge over the defense it meets, with real ranks and numbers', () => {
+  // T1 (best offense, 1st) at T10 (worst defense, 10th): gap 9; the other way: T10's offense is 10th vs T1's defense 1st: gap -9
+  const w = whyLine(game('T1', 'T10', { awayName: 'Austin Spurs', homeName: 'Boston Celtics' }), league)
+  assert.equal(w.lead, 'Offense vs defense.')
+  assert.equal(w.text, "The Spurs' offense ranks 1st of 10 (120.0 a game); the Celtics' defense ranks 10th (allows 118.0).")
+})
+
+test('why line: works from the home side too, and picks the larger gap', () => {
+  const w = whyLine(game('T10', 'T1', { awayName: 'A Hawks', homeName: 'B Bulls' }), league)
+  assert.equal(w.text, "The Bulls' offense ranks 1st of 10 (120.0 a game); the Hawks' defense ranks 10th (allows 118.0).")
+})
+
+test('why line: a small gap is called balanced, not a mismatch', () => {
+  const w = whyLine(game('T5', 'T6'), league) // T5's offense is 5th and T6's defense 6th: a gap of 1, well under the threshold
+  assert.equal(w.lead, 'Balanced scoring matchup.')
+  assert.equal(WHY_NOTABLE_GAP, 8)
+})
+
+test('why line: nothing for a finished game, or when a team has too few games or no averages', () => {
+  assert.equal(whyLine(game('T1', 'T10', { isFinal: true }), league), null)
+  assert.equal(whyLine(game('T1', 'T10'), { ...league, T10: { ...league.T10, games: 4 } }), null)
+  assert.equal(whyLine(game('T1', 'T10'), { T1: league.T1 }), null)
+  assert.equal(whyLine(game('T1', 'T10'), {}), null)
+  assert.equal(whyLine(game('T1', 'T10'), { ...league, T1: { games: 20, pts: null, allowed: null, seasonLabel: null } }), null)
+})
+
+test('why line: ties share the better place and a team with too few games is left out of the count', () => {
+  const tied = { A: { games: 9, pts: 110, allowed: 105, seasonLabel: '' }, B: { games: 9, pts: 110, allowed: 105, seasonLabel: '' }, C: { games: 9, pts: 100, allowed: 110, seasonLabel: '' }, D: { games: 2, pts: 130, allowed: 90, seasonLabel: '' } }
+  const w = whyLine(game('A', 'C'), tied)
+  assert.match(w.text, /ranks 1st of 3 \(110\.0 a game\); .* defense ranks 3rd \(allows 110\.0\)/) // D has 2 games, so 3 teams count; A and B share 1st
+})
+
+test('why line: facts only, no winner or betting words', () => {
+  const w = whyLine(game('T1', 'T10'), league)
+  assert.doesNotMatch(`${w.lead} ${w.text}`, /win|lock|pick|bet|odds|will|should/i)
 })
