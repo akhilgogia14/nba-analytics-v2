@@ -3,6 +3,7 @@
 Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older items are history). Do these in order, one step at a time, in teaching mode (see CLAUDE.md). Stop after each step.
 
 ## ML track (docs/ml-roadmap.md)
+- Step 4 (frozen datasets and folds, release 100): built, PR open. `ml_dataset_v1` is frozen (108,858 rows, pinned at `ml_features` version 9, games 2022-10-18 to 2026-12-13, 18 gates pass, fingerprint verified three ways) with a manifest row. Next: Step 5 (experiment harness, must reproduce the baseline's misses), on the owner's "go step 5".
 - Step 3 (`ml_features`, release 097): DONE 2026-12-15. Merged (PR #122) and built by the job: 108,559 rows, all 14 gates pass, 249 position warnings (players with no listed position). `position` stays (owner choice). Next: Step 4 (frozen datasets and time-based folds), on the owner's "go step 4". Step 3b (injury features) is later.
 - Step 2 (prediction log): design, append-only mode (release 094) and the baseline predictor with gates and tests (release 095) built. First job run done 2026-12-12 (gates pass, append-only on); it logged too far ahead (54,592 rows), so release 096 limits it to 2 days. Table dropped and rebuilt 2026-12-12 with the 2-day horizon: 1,576 rows for 25 games, 500 with tip-offs, gates pass. Next: confirm three consecutive daily runs add rows and pass, then Step 3 (`ml_features`).
 
