@@ -8,6 +8,7 @@ import {
 } from './queries.mjs'
 import { LEAGUE_CONTEXT_SQL, NEXT_GAME_SQL, TEAM_CONTEXT_GAMES_SQL, TEAM_CONTEXT_SQL, mapBuckets, mapNextGame, mapTeamContextGames } from './contextQueries.mjs'
 import { LEAGUE_PLAYER_CONTEXT_SQL, PLAYER_CONTEXT_GAMES_SQL, PLAYER_CONTEXT_SQL, PLAYER_TEAM_SQL, mapPlayerBuckets, mapPlayerContextGames, mapPlayerTeam } from './playerContextQueries.mjs'
+import { ALL_PLAYERS_SQL, DATA_THROUGH_SQL, HISTORY_SQL, mapAllPlayers, mapHistory } from './historyQueries.mjs'
 import { DEFENSE_PLAYERS_SQL, LEAGUE_DEFENSE_SQL, TEAM_DEFENSE_SQL, mapDefense, mapDefensePlayers } from './defenseQueries.mjs'
 import { GAME_SQL, SLATE_AVERAGES_SQL, SLATE_SQL, mapGameInfo, mapSlate, validDate } from './slateQueries.mjs'
 import {
@@ -111,6 +112,37 @@ app.get('/api/players/:id/form', async (req, res) => {
     res.json(form)
   } catch (err) {
     fail(res, 'form', err)
+  }
+})
+
+// Every player of this season with their team, so a player can be looked up without knowing the team.
+app.get('/api/players', async (_req, res) => {
+  try {
+    res.json(await cached('all-players', FIVE_MINUTES, async () => mapAllPlayers(await sql(ALL_PLAYERS_SQL))))
+  } catch (err) {
+    fail(res, 'all players', err)
+  }
+})
+
+// One player's regular-season games played before a date (?before=2026-12-18; without it, all), newest first: the single history the
+// last 5, 10, 20 and the season average are all made from.
+app.get('/api/players/:id/history', async (req, res) => {
+  const { id } = req.params
+  const before = req.query.before ?? ''
+  if (!validPlayerId(id)) return res.status(400).json({ ok: false, error: 'Player id must be digits.' })
+  if (before !== '' && !validDate(before)) return res.status(400).json({ ok: false, error: 'Before must look like 2026-11-14.' })
+  try {
+    res.json(
+      await cached(`history:${id}:${before}`, FIVE_MINUTES, async () => {
+        const [rows, through] = await Promise.all([
+          sql(HISTORY_SQL, [{ name: 'id', value: id, type: 'BIGINT' }, { name: 'before', value: before, type: 'STRING' }]),
+          cached('data-through', FIVE_MINUTES, () => sql(DATA_THROUGH_SQL)),
+        ])
+        return mapHistory(rows, through, before)
+      }),
+    )
+  } catch (err) {
+    fail(res, 'history', err)
   }
 })
 

@@ -1,3 +1,4 @@
+import type { History } from './lib/history.ts'
 import type { GameInfo } from './lib/selection.ts'
 import type {
   FormResult, GameDetail, GameType, LogGame, Meetings, PlayerOption, Recent, LeagueAverages, Roster, DefenseLine, PlayerContext, PlayerContextGame, Season, Slate, Team, TeamContext, TeamContextGame, TeamDefense, TeamFormResult, TeamGame, TeamMeetings, TeamRanking,
@@ -43,6 +44,10 @@ export const fetchSlate = (date: string, type: GameType) =>
   getJson<Slate>(`/api/games?date=${encodeURIComponent(date)}&type=${type}`)
 
 export const fetchGame = (id: string) => getJson<GameInfo>(`/api/game/${encodeURIComponent(id)}`)
+
+export const fetchAllPlayers = () => getJson<{ id: string; name: string; team: string }[]>('/api/players')
+export const fetchHistory = (id: string, before = '') =>
+  getJson<History>(`/api/players/${encodeURIComponent(id)}/history${before ? `?before=${encodeURIComponent(before)}` : ''}`)
 
 // ---- Advanced stats tab (Teams) ----
 export const fetchTeamContext = (team: string, type: GameType) =>
