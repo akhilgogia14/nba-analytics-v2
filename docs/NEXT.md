@@ -13,7 +13,7 @@ Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older 
 
 ## Player matchup (docs/reviews/player-matchup/, owner direction 2026-12-16)
 - The ML track is paused until the owner resumes it.
-- Assignment 01, part 1 (release 105): DONE, merged (PR #131). Part 2 (release 106, one history request): PR open. Next: part 3, the new main view.
+- Assignment 01, part 1 (release 105): DONE, merged (PR #131). Part 2 (release 106): DONE, merged (PR #132). Part 3 (release 107, the new main view): PR open. Next: assignment 02, similar players, starting with a read-only prototype.
 - Then 02 (similar players; centers almost never have enough peers with the proposed rule, and the effect is small), 03 (shot locations; play-by-play has coordinates and on-floor players for 2022 to 2027), 04 (research only).
 
 ## Predictions page story (owner request 2026-12-15, release 098)

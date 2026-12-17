@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ALL_PLAYERS_SQL, DATA_THROUGH_SQL, HISTORY_LIMIT, HISTORY_SQL, mapAllPlayers, mapHistory, seasonLabelOf } from '../server/historyQueries.mjs'
-import { HISTORY_ORDER, WINDOWS, summarize } from '../src/lib/history.ts'
+import { HISTORY_ORDER, WINDOWS, findPlayers, headline, noVerdictReason, signed, summarize } from '../src/lib/history.ts'
+import { matchupFor } from '../src/lib/selection.ts'
 
 // newest first; day counts down so dates stay in order
 const game = (i, season, pts, over = {}) => ({
@@ -61,4 +62,53 @@ test('rows become the history; "this season" follows the cutoff date, else the d
   assert.equal(seasonLabelOf('2027-04-12'), '2026-27')
   assert.equal(seasonLabelOf(null), null)
   assert.deepEqual(mapAllPlayers([['1', 'A B', 'NYK']]), [{ id: '1', name: 'A B', team: 'NYK' }])
+})
+
+const many = (recent, older, over = {}) => history([...Array(recent)].map((_, i) => game(i, '2026-27', 30, { minutes: 35, ...over })).concat([...Array(older)].map((_, i) => game(recent + i, '2026-27', 20, { minutes: 31 }))))
+
+test('the sentence says above or below the season average, never momentum, and calls a small gap "about the same"', () => {
+  const [pts, min] = headline(summarize(many(10, 15), 10))
+  assert.equal(pts, '30.0 points a game over the last 10 games, 6.0 above the season average of 24.0.')
+  assert.equal(min, '35.0 minutes a game, 2.4 above the season average of 32.6.')
+  const flat = headline(summarize(history([...Array(20)].map((_, i) => game(i, '2026-27', i < 10 ? 21 : 20))), 10))
+  assert.match(flat[0], /about the same as the season average of 20\.5/)
+  assert.match(flat[1], /about the same/)
+  assert.match(headline(summarize(history([...Array(20)].map((_, i) => game(i, '2026-27', i < 10 ? 10 : 20))), 10))[0], /5\.0 below/)
+  assert.doesNotMatch(headline(summarize(many(10, 15), 10)).join(' '), /up |down |rose|trend/i)
+})
+
+test('no verdict with too few games, no season games, or a window that is nearly the whole season', () => {
+  const reason = (h, w) => noVerdictReason(summarize(h, w))
+  assert.match(reason(many(3, 0), 10), /Only 3 games are on record/)
+  assert.match(reason(history([...Array(10)].map((_, i) => game(i, '2025-26', 20))), 10), /No games yet this season/)
+  assert.match(reason(history([game(0, '2026-27', 9), game(1, '2026-27', 9), ...[2, 3, 4, 5].map((i) => game(i, '2025-26', 20))]), 5), /Only 2 games so far this season/)
+  assert.match(reason(many(10, 4), 10), /nearly the whole season/) // 4 games outside the window
+  assert.equal(reason(many(10, 5), 10), '') // 5 outside: compare
+  const s = headline(summarize(many(10, 4), 10))
+  assert.equal(s[0], '30.0 points and 35.0 minutes a game over the last 10 games.')
+  assert.doesNotMatch(s.join(' '), /above|below/)
+  assert.deepEqual(headline(summarize(history([]), 10)), ['No regular-season games on record before this date.'])
+})
+
+test('differences carry their sign as a symbol', () => {
+  assert.deepEqual([signed(2.06), signed(-2.06), signed(0.04), signed(-0.04), signed(null)], ['+2.1', '−2.1', '0.0', '0.0', '-'])
+})
+
+test('search finds a player without knowing the team, ignoring accents', () => {
+  const all = [{ name: 'Luka Dončić' }, { name: 'Anthony Davis' }, { name: 'Davion Mitchell' }, { name: 'Luke Kornet' }]
+  assert.deepEqual(findPlayers(all, 'doncic').map((p) => p.name), ['Luka Dončić'])
+  assert.deepEqual(findPlayers(all, 'dav').map((p) => p.name), ['Davion Mitchell', 'Anthony Davis'])
+  assert.deepEqual(findPlayers(all, 'ant dav').map((p) => p.name), ['Anthony Davis'])
+  assert.deepEqual(findPlayers(all, 'l'), []) // one letter is not a search
+  assert.equal(findPlayers(all, 'lu', 1).length, 1)
+})
+
+test('the page is about the selected game when the team plays in it or it is over, else the next game', () => {
+  const sel = { id: '0022600400', date: '2026-12-20', home: 'BOS', away: 'DET', gameType: 'regular-season', isFinal: false }
+  const next = { id: '0022600368', date: '2026-12-16', opp: 'WAS', isHome: true }
+  assert.deepEqual(matchupFor(sel, 'BOS', next), { game: sel, isSelected: true, before: '2026-12-20' })
+  assert.deepEqual(matchupFor(sel, 'LAL', next), { game: { id: '0022600368', date: '2026-12-16', home: 'LAL', away: 'WAS' }, isSelected: false, before: '2026-12-16' })
+  assert.equal(matchupFor({ ...sel, isFinal: true }, 'LAL', next).before, '2026-12-20') // traded since: the numbers as of that day
+  assert.equal(matchupFor(null, 'BOS', { ...next, isHome: false }).game.home, 'WAS')
+  assert.deepEqual(matchupFor(null, 'BOS', null), { game: null, isSelected: false, before: '' })
 })

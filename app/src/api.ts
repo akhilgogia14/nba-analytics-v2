@@ -1,7 +1,7 @@
 import type { History } from './lib/history.ts'
 import type { GameInfo } from './lib/selection.ts'
 import type {
-  FormResult, GameDetail, GameType, LogGame, Meetings, PlayerOption, Recent, LeagueAverages, Roster, DefenseLine, PlayerContext, PlayerContextGame, Season, Slate, Team, TeamContext, TeamContextGame, TeamDefense, TeamFormResult, TeamGame, TeamMeetings, TeamRanking,
+  FormResult, GameDetail, GameType, LogGame, Meetings, PlayerOption, Recent, LeagueAverages, NextGame, Roster, DefenseLine, PlayerContext, PlayerContextGame, Season, Slate, Team, TeamContext, TeamContextGame, TeamDefense, TeamFormResult, TeamGame, TeamMeetings, TeamRanking,
 } from './types.ts'
 
 async function getJson<T>(url: string): Promise<T> {
@@ -46,6 +46,7 @@ export const fetchSlate = (date: string, type: GameType) =>
 export const fetchGame = (id: string) => getJson<GameInfo>(`/api/game/${encodeURIComponent(id)}`)
 
 export const fetchAllPlayers = () => getJson<{ id: string; name: string; team: string }[]>('/api/players')
+export const fetchNextGame = (team: string) => getJson<{ next: NextGame | null }>(`/api/teams/${encodeURIComponent(team)}/next-game`)
 export const fetchHistory = (id: string, before = '') =>
   getJson<History>(`/api/players/${encodeURIComponent(id)}/history${before ? `?before=${encodeURIComponent(before)}` : ''}`)
 
