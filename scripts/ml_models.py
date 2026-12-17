@@ -91,3 +91,43 @@ class QuantileRange:
             out[f"pred_{s}"] = rows[f"baseline_{s}"].astype(float).to_numpy()
             out[f"lo_{s}"], out[f"hi_{s}"] = np.minimum(a, b), np.maximum(a, b)     # the two ends may cross on rare rows; keep low below high
         return out
+
+
+# ---- model 3: gradient boosting on the miss
+
+GBM_SETTINGS = ((3, 0.03, 150), (4, 0.03, 300), (6, 0.02, 300))
+ROLLING = [f"{s}_{k}" for s in STATS for k in ("l5_mean", "l10_mean", "l10_std", "l10_p10", "l10_p90", "ew10", "season_mean")]
+
+
+def gbm_design(rows: pd.DataFrame) -> pd.DataFrame:
+    cols = list(dict.fromkeys(ROLLING + BASELINES + ["is_rotation"] + CONTEXT))
+    return rows[cols].apply(pd.to_numeric, errors="coerce").astype(float)
+
+
+class GbmMiss:
+    """gbm-miss: like ridge-miss (predict the baseline's miss, add it back) but with gradient boosting, so it can find interactions a straight line cannot,
+    fed every rolling column as well as the context. Trained on the absolute error (it aims at the median miss), because the score is the average
+    absolute miss. The range is the baseline's range moved by the predicted miss."""
+    needs_fit = True
+
+    def __init__(self, depth: int = 3, lr: float = 0.03, iters: int = 150, seed: int = 0, min_leaf: int = 200):
+        self.depth, self.lr, self.iters, self.seed, self.min_leaf = depth, lr, iters, seed, min_leaf
+        self.name = f"gbm-miss-d{depth}-i{iters}"
+        self.models: dict[str, object] = {}
+
+    def fit(self, train: pd.DataFrame) -> None:
+        X = gbm_design(train)
+        for s in STATS:
+            y = train[f"label_{s}"].astype(float) - train[f"baseline_{s}"].astype(float)
+            self.models[s] = HistGradientBoostingRegressor(loss="absolute_error", max_depth=self.depth, learning_rate=self.lr, max_iter=self.iters,
+                                                           min_samples_leaf=self.min_leaf, random_state=self.seed).fit(X, y)
+
+    def predict(self, rows: pd.DataFrame) -> pd.DataFrame:
+        X = gbm_design(rows)
+        out = pd.DataFrame(index=rows.index)
+        for s in STATS:
+            miss = self.models[s].predict(X)
+            out[f"pred_{s}"] = rows[f"baseline_{s}"].astype(float).to_numpy() + miss
+            out[f"lo_{s}"] = rows[f"{s}_l10_p10"].astype(float).to_numpy() + miss
+            out[f"hi_{s}"] = rows[f"{s}_l10_p90"].astype(float).to_numpy() + miss
+        return out

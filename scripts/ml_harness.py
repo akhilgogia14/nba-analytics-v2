@@ -167,7 +167,7 @@ def log_run(model, tuning: TuningResult, final: pd.DataFrame | None, manifest: d
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["baseline", "ridge", "quantile"], help="the model to run")
+    ap.add_argument("what", choices=["baseline", "ridge", "quantile", "gbm"], help="the model to run")
     ap.add_argument("--dataset", default="v1")
     ap.add_argument("--no-log", action="store_true", help="do not log to MLflow")
     args = ap.parse_args(argv)
@@ -182,6 +182,20 @@ def main(argv=None) -> int:
             for stat in mm.STATS:
                 r = mm.paired(base, tuning.pooled, stat)
                 print(f"{model.name:18s} {stat:8s} mae {r['mae_cand']:.4f} vs {r['mae_base']:.4f}  {r['improvement']*100:+.2f}%  CI of diff [{r['ci_lo']:+.4f}, {r['ci_hi']:+.4f}]")
+            if not args.no_log:
+                print("logged run", log_run(model, tuning, None, manifest))
+        return 0
+    if args.what == "gbm":
+        import ml_models
+        base = run_tuning(BaselineModel(), df)
+        rot = base.pooled["is_rotation"].astype(bool)
+        for depth, lr, iters in ml_models.GBM_SETTINGS:
+            model = ml_models.GbmMiss(depth, lr, iters)
+            tuning = run_tuning(model, df)
+            for stat in mm.STATS:
+                a, r = mm.paired(base.pooled, tuning.pooled, stat), mm.paired(base.pooled, tuning.pooled, stat, rot)
+                print(f"{model.name:16s} {stat:8s} all {a['mae_cand']:.4f} vs {a['mae_base']:.4f} {a['improvement']*100:+.2f}% CI [{a['ci_lo']:+.4f},{a['ci_hi']:+.4f}] | rotation {r['improvement']*100:+.2f}% CI [{r['ci_lo']:+.4f},{r['ci_hi']:+.4f}]")
+            print("  points by fold %:", {k: round(mm.paired(base.per_fold[k].reset_index(drop=True), tuning.per_fold[k].reset_index(drop=True), "pts")["improvement"] * 100, 2) for k in tuning.per_fold})
             if not args.no_log:
                 print("logged run", log_run(model, tuning, None, manifest))
         return 0

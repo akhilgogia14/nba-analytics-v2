@@ -84,3 +84,25 @@ def test_quantile_range_keeps_the_baseline_point_forecast_and_an_ordered_range_a
     assert all((p[f"hi_{s}"] >= p[f"lo_{s}"]).all() for s in mm.STATS) and not p.isna().any().any()
     with pytest.raises(h.FinalTestLocked):
         h.run_final(qr, df)
+
+
+def test_gbm_miss_finds_an_interaction_the_ridge_cannot_and_stays_sane():
+    rng = np.random.default_rng(9)
+    df = with_context(make_df(per_block=80))
+    both = (df["is_home"] > 0) & (df["is_b2b"] > 0)           # an effect only when two conditions hold together: not a straight line
+    df["is_b2b"] = rng.normal(size=len(df))
+    both = (df["is_home"] > 0) & (df["is_b2b"] > 0)
+    df["label_pts"] = df["baseline_pts"] + np.where(both, 8.0, 0.0) + rng.normal(0, 1, len(df))
+    base = h.run_tuning(h.BaselineModel(), df).pooled
+    gbm = h.run_tuning(mo.GbmMiss(3, 0.1, 80, min_leaf=10), df).pooled
+    ridge = h.run_tuning(mo.RidgeMiss(1.0), df).pooled
+    assert mm.paired(base, gbm, "pts")["improvement"] > mm.paired(base, ridge, "pts")["improvement"] + 0.1
+    assert not gbm.isna().any().any()
+
+
+def test_gbm_miss_is_locked_out_of_the_final_test_and_repeats():
+    df = with_context(make_df(per_block=80))
+    with pytest.raises(h.FinalTestLocked):
+        h.run_final(mo.GbmMiss(), df)
+    a, b = h.run_tuning(mo.GbmMiss(3, 0.1, 20), df).pooled, h.run_tuning(mo.GbmMiss(3, 0.1, 20), df).pooled
+    pd.testing.assert_frame_equal(a, b)
