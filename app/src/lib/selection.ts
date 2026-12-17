@@ -26,6 +26,12 @@ export function gameNotes(game: GameInfo, team: string, opp: string): string[] {
   return []
 }
 
+/** The label for an opponent picked by hand when no game is selected, so it is not read as the next game. '' when there is nothing to say. */
+export function comparisonText(opp: string, gameOpp: string): string {
+  if (!opp || opp === gameOpp) return ''
+  return `Comparison: you chose ${teamLabel(opp)}. ${gameOpp ? `The next game is against ${teamLabel(gameOpp)}.` : 'This is not a scheduled game.'}`
+}
+
 export const movedText = (name: string, team: string): string => `${name} is on ${teamLabel(team)} now, so the page moved to that team.`
 export const missingText = (team: string): string => `The player in this link is not on the ${teamLabel(team)} list for these games. Choose a player above.`
 

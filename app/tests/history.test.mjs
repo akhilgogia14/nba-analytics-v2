@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ALL_PLAYERS_SQL, DATA_THROUGH_SQL, HISTORY_LIMIT, HISTORY_SQL, mapAllPlayers, mapHistory, seasonLabelOf } from '../server/historyQueries.mjs'
 import { HISTORY_ORDER, WINDOWS, findPlayers, headline, noVerdictReason, signed, summarize } from '../src/lib/history.ts'
-import { matchupFor } from '../src/lib/selection.ts'
+import { comparisonText, matchupFor } from '../src/lib/selection.ts'
 
 // newest first; day counts down so dates stay in order
 const game = (i, season, pts, over = {}) => ({
@@ -111,4 +111,11 @@ test('the page is about the selected game when the team plays in it or it is ove
   assert.equal(matchupFor({ ...sel, isFinal: true }, 'LAL', next).before, '2026-12-20') // traded since: the numbers as of that day
   assert.equal(matchupFor(null, 'BOS', { ...next, isHome: false }).game.home, 'WAS')
   assert.deepEqual(matchupFor(null, 'BOS', null), { game: null, isSelected: false, before: '' })
+})
+
+test('an opponent picked by hand is labelled a comparison, not the next game', () => {
+  assert.match(comparisonText('BOS', 'NOP'), /^Comparison: you chose .*BOS.*The next game is against .*NOP/)
+  assert.match(comparisonText('BOS', ''), /not a scheduled game/)
+  assert.equal(comparisonText('NOP', 'NOP'), '')
+  assert.equal(comparisonText('', 'NOP'), '')
 })

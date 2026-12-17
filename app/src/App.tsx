@@ -12,7 +12,7 @@ import { shortDate, teamLabel } from './lib/format.ts'
 import { chartPalette } from './lib/hex.ts'
 import { DEFAULT_WINDOW, type History } from './lib/history.ts'
 import { oppFromHash, parseHash, playerFromHash, rememberTeam } from './lib/pages.ts'
-import { gameTitle, keepPlayer, matchupFor, missingText, opponentIn } from './lib/selection.ts'
+import { comparisonText, gameTitle, keepPlayer, matchupFor, missingText, opponentIn } from './lib/selection.ts'
 import { pillClass, pillStyle } from './lib/styles.ts'
 import { readableOn } from './lib/teams.ts'
 import { teamLook } from './lib/teamTheme.ts'
@@ -150,6 +150,8 @@ export default function App() {
   // The opponent shown: one chosen by hand, else the other team in the game.
   const gameOpp = matchup.game ? (matchup.game.home === team ? matchup.game.away : matchup.game.home) : ''
   const oppShown = (opp && opp !== team ? opp : '') || gameOpp
+  // A selected game has its own note about a different opponent (see SelectedGame).
+  const comparison = selected.game || waiting || opp === team ? '' : comparisonText(opp, gameOpp)
   // Only a selected game or a hand-picked opponent goes into the address, so a plain link always means "the next game".
   const oppCarried = opp && opp !== team ? opp : opponentIn(selected.game, team)
   useEffect(() => rememberTeam('players', team, 'overview', playerId, oppCarried, selected.gameId), [team, playerId, oppCarried, selected.gameId])
@@ -262,6 +264,7 @@ export default function App() {
                 </div>
               </div>
             </div>
+            {comparison && <div className="rounded-xl border border-(--border) bg-(--panel) px-4 py-3 text-sm" role="status">{comparison}</div>}
           </section>
         )}
 

@@ -16,9 +16,10 @@ Author: (Claude Code)
 - "Above" or "below" the season average is said only with at least 5 games in the window, 5 season games, and 5 season games outside the window, and a gap of at least 1.0 point or 2.0 minutes; otherwise "about the same", or a stated reason for no verdict. These cut-offs are a starting choice, not a statistical test.
 - The season average includes this season's games in the window. Borrowed earlier-season games are counted and marked.
 - A selected game counts when the player's team plays in it, or when it is over (numbers as of that day).
+- With no selected game, an opponent picked by hand is labelled "Comparison" next to the real next game.
 
 ## How to verify
-- `cd app && npm test`: 319 pass; `npx oxlint` clean; `npm run build` succeeds.
+- `cd app && npm test`: 320 pass; `npx oxlint` clean; `npm run build` succeeds.
 - Chrome against live data (2026-12-16): default player, Last 20 and its games, keyboard-only search ("doncic" + Enter), a finished game (only earlier games used), a slow answer arriving after switching player (ignored), a failed matchup request (form still shows), details with box scores, playoffs and an opponent, browse by team, 375px and 250px widths with no side scroll.
 
 ## Acceptance tests from the brief not met or only partly
