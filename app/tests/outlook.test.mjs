@@ -71,7 +71,7 @@ test('the Predictions page has its own address and keeps the team and the player
   assert.equal(hashFor('predictions', ''), '#/predictions')
   assert.equal(playerFromHash('#/predictions?team=NYK&player=1628973'), '1628973')
   assert.equal(hashFor('players', 'NYK', 'overview', '1628973'), '#/players?team=NYK&player=1628973') // unchanged
-  assert.equal(hashFor('today', 'NYK', 'overview', '1628973'), '#/today?team=NYK') // a player is only carried by Players and Predictions
+  assert.equal(hashFor('today', 'NYK', 'overview', '1628973'), '#/today?team=NYK&player=1628973') // every page carries the selection along
 })
 
 // ---- chart layout ----

@@ -21,6 +21,24 @@ export function playerFromHash(hash: string): string {
   return /^\d{1,12}$/.test(id) ? id : ''
 }
 
+/** The selected game carried in the address ("&game=0022600001"): digits only, anything else is ignored. */
+export function gameFromHash(hash: string): string {
+  const query = hash.replace(/^#/, '').split('?')[1] ?? ''
+  const id = new URLSearchParams(query).get('game') ?? ''
+  return /^\d{8,12}$/.test(id) ? id : ''
+}
+
+/** The player and game a link for `team` should carry from `hash`: none when the address is about another team (the choice of team has just changed). */
+export function carried(hash: string, team: string): { player: string; game: string } {
+  const was = parseHash(hash).team
+  const same = !was || !team || was === team
+  return { player: same ? playerFromHash(hash) : '', game: same ? gameFromHash(hash) : '' }
+}
+
+/** The player and game in the address the page is at now. */
+export const currentPlayer = (): string => playerFromHash(window.location.hash)
+export const currentGame = (): string => gameFromHash(window.location.hash)
+
 /** The Teams and Players pages each have two tabs: the Overview ("#/teams", "#/players") and Advanced stats ("#/teams/advanced", "#/players/advanced"). */
 export type View = 'overview' | 'advanced'
 export const isAdvancedHash = (hash: string): boolean => ['/teams/advanced', '/players/advanced'].includes(hash.replace(/^#/, '').split('?')[0])
@@ -39,15 +57,16 @@ export const focusRosterFromHash = (hash: string): boolean => new URLSearchParam
 export const currentOpp = (): string => oppFromHash(window.location.hash)
 
 /**
- * The address for a page (or for a page's Advanced stats tab), carrying the chosen team, on Players and Predictions the chosen player
- * (if any), and on Teams, Players and Predictions the opponent (if any, and never the team itself). `focus: 'roster'` asks the Teams
- * page to scroll to the roster.
+ * The address for a page (or for a page's Advanced stats tab). Every page but the documentation carries the selection along: the
+ * team, the player and the selected game, so switching pages and coming back keeps them. An opponent rides on every page but
+ * Today's games (and never equals the team). `focus: 'roster'` asks the Teams page to scroll to the roster.
  */
-export function hashFor(page: Page, team: string, view: View = 'overview', player = '', opp = '', focus = ''): string {
+export function hashFor(page: Page, team: string, view: View = 'overview', player = '', opp = '', focus = '', game = ''): string {
   const path = (page === 'teams' || page === 'players') && view === 'advanced' ? `${page}/advanced` : page
   const parts = [
     /^[A-Z]{3}$/.test(team) ? `team=${team}` : '',
-    (page === 'players' || page === 'predictions') && /^\d{1,12}$/.test(player) ? `player=${player}` : '',
+    page !== 'docs' && /^\d{1,12}$/.test(player) ? `player=${player}` : '',
+    page !== 'docs' && /^\d{8,12}$/.test(game) ? `game=${game}` : '',
     page !== 'today' && /^[A-Z]{3}$/.test(opp) && opp !== team ? `opp=${opp}` : '',
     page === 'teams' && focus === 'roster' ? 'focus=roster' : '',
   ].filter(Boolean)
@@ -56,9 +75,18 @@ export function hashFor(page: Page, team: string, view: View = 'overview', playe
 
 export const pageFromHash = (hash: string): Page => parseHash(hash).page
 
-/** Writes the chosen team (and player, opponent) into the address without adding a back-button step (and without a page change). The opponent already in the address is kept unless one is given. */
-export function rememberTeam(page: Page, team: string, view: View = 'overview', player = '', opp: string = currentOpp()): void {
-  if (/^[A-Z]{3}$/.test(team) && window.location.hash !== hashFor(page, team, view, player, opp)) {
-    window.history.replaceState(null, '', hashFor(page, team, view, player, opp))
-  }
+/**
+ * The address to write when a page records its choice. A page that passes no player or game keeps the ones already there, as long as
+ * the team is the same one: choosing another team lets them go (they belonged to the old team).
+ */
+export function rememberedHash(current: string, page: Page, team: string, view: View = 'overview', player?: string, opp = oppFromHash(current), game?: string): string {
+  const kept = carried(current, team)
+  return hashFor(page, team, view, player ?? kept.player, opp, '', game ?? kept.game)
+}
+
+/** Writes the chosen team (and player, opponent, game) into the address without adding a back-button step (and without a page change). */
+export function rememberTeam(page: Page, team: string, view: View = 'overview', player?: string, opp?: string, game?: string): void {
+  if (!/^[A-Z]{3}$/.test(team)) return
+  const next = rememberedHash(window.location.hash, page, team, view, player, opp ?? currentOpp(), game)
+  if (window.location.hash !== next) window.history.replaceState(null, '', next)
 }

@@ -81,7 +81,7 @@ test('the Players page has its own Advanced address that carries the team and th
   assert.equal(hashFor('players', 'NYK', 'advanced', '1628973'), '#/players/advanced?team=NYK&player=1628973')
   assert.equal(hashFor('players', 'NYK', 'overview', '1628973'), '#/players?team=NYK&player=1628973')
   assert.equal(hashFor('players', 'NYK', 'advanced', 'x;DROP'), '#/players/advanced?team=NYK')
-  assert.equal(hashFor('teams', 'NYK', 'advanced', '1628973'), '#/teams/advanced?team=NYK') // a player never rides on the Teams page
+  assert.equal(hashFor('teams', 'NYK', 'advanced', '1628973'), '#/teams/advanced?team=NYK&player=1628973') // the Teams page carries the player through
   assert.equal(hashFor('players', '', 'advanced'), '#/players/advanced')
   assert.equal(isAdvancedHash('#/players/advanced?team=NYK'), true)
   assert.equal(isAdvancedHash('#/players?team=NYK'), false)

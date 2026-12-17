@@ -143,7 +143,7 @@ export default function TeamsPage() {
 
   // The chosen team goes into the address, so the Players link (and a bookmark) carry it.
   const oppNow = opp === team ? '' : opp // an opponent the same as the team is ignored
-  useEffect(() => rememberTeam('teams', team, 'overview', '', oppNow), [team, oppNow])
+  useEffect(() => rememberTeam('teams', team, 'overview', undefined, oppNow), [team, oppNow])
 
   const listed = !!team && !!teams?.some((t) => t.team === team)
 

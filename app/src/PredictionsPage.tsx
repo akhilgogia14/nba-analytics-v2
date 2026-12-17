@@ -7,6 +7,10 @@ import { OutlookCharts } from './components/OutlookCharts.tsx'
 import { OutlookHeadline } from './components/OutlookHeadline.tsx'
 import { OutlookTable } from './components/OutlookTable.tsx'
 import { PageSwitch } from './components/PageSwitch.tsx'
+import { SelectedGame } from './components/SelectedGame.tsx'
+import { keepPlayer, missingText } from './lib/selection.ts'
+import { useMovedPlayer } from './lib/useMovedPlayer.ts'
+import { useSelectedGame } from './lib/useSelectedGame.ts'
 import { nextGameFacts } from './lib/context.ts'
 import { shortDate, teamLabel } from './lib/format.ts'
 import { chartPalette } from './lib/hex.ts'
@@ -47,7 +51,14 @@ export default function PredictionsPage() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
 
+  const selected = useSelectedGame()
+  const moved = useMovedPlayer(team, teams, players, playerId, (t) => {
+    setTeam(t)
+    setPlayers(null)
+  })
   function chooseTeam(code: string) {
+    selected.clear() // the selected game and player belonged to the old team
+    moved.clearNotice()
     setTeam(code)
     setPlayers(null)
     setPlayerId('')
@@ -56,6 +67,7 @@ export default function PredictionsPage() {
     setError('')
   }
   function choosePlayer(id: string) {
+    moved.clearNotice()
     setPlayerId(id)
     setNext(undefined)
     setViews(null)
@@ -83,7 +95,7 @@ export default function PredictionsPage() {
       .then((list) => {
         if (cancelled) return
         setPlayers(list)
-        setPlayerId((current) => (list.some((pl) => pl.id === current) ? current : (list[0]?.id ?? '')))
+        setPlayerId((current) => keepPlayer(current, list).playerId)
       })
       .catch((e) => !cancelled && setError(errorText(e)))
     return () => {
@@ -91,7 +103,7 @@ export default function PredictionsPage() {
     }
   }, [team, teams, attempt])
 
-  useEffect(() => rememberTeam('predictions', team, 'overview', playerId), [team, playerId])
+  useEffect(() => rememberTeam('predictions', team, 'overview', playerId, undefined, selected.gameId), [team, playerId, selected.gameId])
 
   // The player's next game (which names the opponent), then his three sets of past games.
   const listed = !!playerId && !!players?.some((pl) => pl.id === playerId)
@@ -133,6 +145,7 @@ export default function PredictionsPage() {
     fontFamily: 'Inter, system-ui, sans-serif',
   } as CSSProperties
 
+  const notNext = !!selected.game && !!next && selected.game.id !== next.id
   const playerName = players?.find((pl) => pl.id === playerId)?.name ?? ''
   const shown = useMemo(() => (views ? filterViews(views, filter) : null), [views, filter])
 
@@ -150,7 +163,7 @@ export default function PredictionsPage() {
               What a player's past games say about his next game. A baseline built from past games, not a forecast model yet.
             </div>
           </div>
-          <PageSwitch page="predictions" team={team} />
+          <PageSwitch page="predictions" team={team} player={playerId} game={selected.gameId} />
         </header>
 
         <div className="flex flex-wrap items-end gap-4">
@@ -169,6 +182,7 @@ export default function PredictionsPage() {
             <span className={labelClass}>2. Player</span>
             <select className={selectClass} value={playerId} disabled={!players} onChange={(e) => choosePlayer(e.target.value)}>
               {!players && <option value="">Loading players...</option>}
+              {moved.absent && <option value={playerId}>Choose a player</option>}
               {players?.map((pl) => (
                 <option key={pl.id} value={pl.id}>
                   {pl.name}
@@ -178,7 +192,19 @@ export default function PredictionsPage() {
           </label>
         </div>
 
+        <SelectedGame
+          game={selected.game}
+          unavailable={selected.unavailable}
+          team={team}
+          opp=""
+          extra={notNext && next ? `Only the next game can be forecast. The figures below are for ${teamLabel(team)} against ${teamLabel(next.opp)} on ${shortDate(next.date)}, not the selected game.` : undefined}
+          switchTo={notNext && next ? { label: 'Select the next game instead', onClick: () => selected.choose(next.id) } : undefined}
+          onClear={selected.clear}
+        />
+
         <div aria-live="polite" className="flex flex-col gap-3">
+          {moved.notice && <div className="rounded-xl border border-(--border) bg-(--panel) px-4 py-3 text-sm" role="status">{moved.notice}</div>}
+          {moved.missing && <div className="rounded-xl border border-(--warnBorder) bg-(--warnBg) px-4 py-3 text-sm text-(--warnText)" role="alert">{missingText(team)}</div>}
           {error && (
             <div className="flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-(--warnBorder) bg-(--warnBg) px-4 py-3 text-sm text-(--warnText)" role="alert">
               <span>{error}</span>
@@ -187,7 +213,7 @@ export default function PredictionsPage() {
               </button>
             </div>
           )}
-          {!error && !views && <div className="text-sm text-(--muted)">Loading... the database may be waking up, which can take up to a minute.</div>}
+          {!error && !views && !moved.absent && <div className="text-sm text-(--muted)">Loading... the database may be waking up, which can take up to a minute.</div>}
         </div>
 
         {views && shown && (
