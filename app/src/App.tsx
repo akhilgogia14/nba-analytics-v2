@@ -5,6 +5,10 @@ import { CombosTable } from './components/CombosTable.tsx'
 import { GameLog } from './components/GameLog.tsx'
 import { MeetingsPanel } from './components/Meetings.tsx'
 import { PageSwitch } from './components/PageSwitch.tsx'
+import { SelectedGame } from './components/SelectedGame.tsx'
+import { keepPlayer, missingText, opponentIn } from './lib/selection.ts'
+import { useMovedPlayer } from './lib/useMovedPlayer.ts'
+import { useSelectedGame } from './lib/useSelectedGame.ts'
 import { oppFromHash, parseHash, playerFromHash, rememberTeam } from './lib/pages.ts'
 import { meetingGames, meetingsWindowLabel, sparkFromMeeting, statFromGames } from './lib/oppCards.ts'
 import { TeamTabs } from './components/TeamTabs.tsx'
@@ -51,8 +55,18 @@ export default function App() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0) // bumped by "Try again"
 
+  const selected = useSelectedGame()
+  const moved = useMovedPlayer(team, teams, players, playerId, (t) => {
+    setTeam(t)
+    setPlayers(null)
+  })
+  // With a game selected and no opponent chosen, the opponent is the other team in that game.
+  const oppShown = opp || opponentIn(selected.game, team)
+
   // Choosing from a dropdown clears whatever depended on the old choice, right there in the click handler.
   function chooseTeam(code: string) {
+    selected.clear() // the selected game and player belonged to the old team
+    moved.clearNotice()
     setTeam(code)
     setPlayers(null)
     setPlayerId('')
@@ -67,6 +81,7 @@ export default function App() {
     setError('')
   }
   function choosePlayer(id: string) {
+    moved.clearNotice()
     setPlayerId(id)
     setForm(null)
     setRecent(null)
@@ -124,7 +139,7 @@ export default function App() {
   }, [gameType, attempt])
 
   // The chosen team goes into the address, so the Teams link (and a bookmark) carry it.
-  useEffect(() => rememberTeam('players', team, 'overview', playerId, opp === team ? '' : opp), [team, playerId, opp])
+  useEffect(() => rememberTeam('players', team, 'overview', playerId, oppShown === team ? '' : oppShown, selected.gameId), [team, playerId, oppShown, selected.gameId])
 
   // 2. The players on the chosen team, most minutes first. The current player stays if he is in the list; otherwise the
   // first one is picked. (Waits for the team list, so a team that is not in the new list is never asked for.)
@@ -135,7 +150,7 @@ export default function App() {
       .then((list) => {
         if (cancelled) return
         setPlayers(list)
-        setPlayerId((current) => (list.some((pl) => pl.id === current) ? current : (list[0]?.id ?? '')))
+        setPlayerId((current) => keepPlayer(current, list).playerId)
       })
       .catch((e) => !cancelled && setError(errorText(e)))
     return () => {
@@ -181,15 +196,15 @@ export default function App() {
 
   // 3c. The chosen player's games against the chosen opponent. Only the meetings panel is affected if this fails.
   useEffect(() => {
-    if (!opp || !playerId || !players?.some((pl) => pl.id === playerId)) return
+    if (!oppShown || !playerId || !players?.some((pl) => pl.id === playerId)) return
     let cancelled = false
-    fetchMeetings(playerId, gameType, opp)
+    fetchMeetings(playerId, gameType, oppShown)
       .then((m) => !cancelled && setMeetings(m))
       .catch((e) => !cancelled && setMeetingsError(errorText(e)))
     return () => {
       cancelled = true
     }
-  }, [opp, playerId, players, gameType, attempt])
+  }, [oppShown, playerId, players, gameType, attempt])
 
   // 4. The chosen player's season grid. A failure here only affects the season panel, not the rest of the page.
   useEffect(() => {
@@ -203,6 +218,13 @@ export default function App() {
     }
   }, [playerId, attempt])
 
+  // A selected playoff game shows the playoff numbers.
+  const [followed, setFollowed] = useState(false)
+  if (!followed && selected.game) {
+    setFollowed(true)
+    if (selected.game.gameType === 'playoffs') chooseGameType('playoffs')
+  }
+
   const data = form && !('none' in form) ? form : null
   const noGames = form !== null && 'none' in form
   const p = data?.player
@@ -211,7 +233,7 @@ export default function App() {
   const chosenName = players?.find((pl) => pl.id === playerId)?.name ?? 'This player'
 
   // With an opponent set and some meetings on record, the cards can be made from the last 10 meetings instead of his last 10 games.
-  const oppNow = opp && p && opp !== p.team ? opp : ''
+  const oppNow = oppShown && p && oppShown !== p.team ? oppShown : ''
   const meetList = meetingGames(oppNow ? meetings : null)
   const oppCards = !!oppNow && cardsMode === 'opp' && meetList.length > 0
   const meetStats = (key: string) => (oppCards ? statFromGames(meetList.map((g) => g.stats[key as keyof typeof g.stats] ?? null), key, data?.stats[key]?.seasonMean ?? null) : null)
@@ -245,10 +267,10 @@ export default function App() {
             </div>
             <div className="text-[13px] text-(--muted)">Recent games as a range, not a single number</div>
           </div>
-          <PageSwitch page="players" team={team} opp={opp === team ? '' : opp} />
+          <PageSwitch page="players" team={team} opp={oppShown === team ? '' : oppShown} player={playerId} game={selected.gameId} />
         </header>
 
-        <TeamTabs view="overview" page="players" team={team} player={playerId} opp={opp === team ? '' : opp} />
+        <TeamTabs view="overview" page="players" team={team} player={playerId} opp={oppShown === team ? '' : oppShown} game={selected.gameId} />
 
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex max-w-80 min-w-56 flex-1 flex-col gap-1.5">
@@ -266,6 +288,7 @@ export default function App() {
             <span className={labelClass}>2. Player</span>
             <select className={selectClass} value={playerId} disabled={!players} onChange={(e) => choosePlayer(e.target.value)}>
               {!players && <option value="">Loading players...</option>}
+              {moved.absent && <option value={playerId}>Choose a player</option>}
               {players?.map((pl) => (
                 <option key={pl.id} value={pl.id}>
                   {pl.name}
@@ -292,7 +315,11 @@ export default function App() {
           </div>
         </div>
 
+        <SelectedGame game={selected.game} unavailable={selected.unavailable} team={team} opp={oppShown} onClear={() => { selected.clear(); setOpp('') }} />
+
         <div aria-live="polite" className="flex flex-col gap-3">
+          {moved.notice && <div className="rounded-xl border border-(--border) bg-(--panel) px-4 py-3 text-sm" role="status">{moved.notice}</div>}
+          {moved.missing && <div className="rounded-xl border border-(--warnBorder) bg-(--warnBg) px-4 py-3 text-sm text-(--warnText)" role="alert">{missingText(team)}</div>}
           {error && (
             <div
               className="flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-(--warnBorder) bg-(--warnBg) px-4 py-3 text-sm text-(--warnText)"
@@ -308,7 +335,7 @@ export default function App() {
               </button>
             </div>
           )}
-          {!error && !form && (
+          {!error && !form && !moved.absent && (
             <div className="text-sm text-(--muted)">Loading... the database may be waking up, which can take up to a minute.</div>
           )}
         </div>
@@ -438,7 +465,7 @@ export default function App() {
 
             <MeetingsPanel
               opponents={ALL_TEAMS.filter((t) => t !== p.team)}
-              opp={opp === p.team ? '' : opp}
+              opp={oppShown === p.team ? '' : oppShown}
               onOpp={chooseOpp}
               meetings={meetings}
               error={meetingsError}

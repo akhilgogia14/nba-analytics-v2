@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { hashFor } from '../lib/pages.ts'
+import { currentGame, hashFor } from '../lib/pages.ts'
 import { panelStyle } from '../lib/styles.ts'
 import { ROSTER_COLUMNS, rosterNote, startsText, statText } from '../lib/roster.ts'
 import type { RosterPlayer } from '../types.ts'
@@ -60,7 +60,7 @@ export function TeamRoster({
                 {players.map((p) => (
                   <tr key={p.id} className="border-t border-(--border)">
                     <td className="sticky left-0 z-10 w-28 bg-(--inputBg) py-2 pr-2 font-semibold md:w-auto md:bg-transparent md:pr-3">
-                      <a href={hashFor('players', team, 'overview', p.id, opp)} className="text-(--text) no-underline hover:underline" title={`Open ${p.name}`}>
+                      <a href={hashFor('players', team, 'overview', p.id, opp, '', currentGame())} className="text-(--text) no-underline hover:underline" title={`Open ${p.name}`}>
                         {p.name}
                       </a>
                     </td>

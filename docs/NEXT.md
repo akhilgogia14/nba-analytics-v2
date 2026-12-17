@@ -11,6 +11,11 @@ Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older 
 - Step 3 (`ml_features`, release 097): DONE 2026-12-15. Merged (PR #122) and built by the job: 108,559 rows, all 14 gates pass, 249 position warnings (players with no listed position). `position` stays (owner choice). Next: Step 4 (frozen datasets and time-based folds), on the owner's "go step 4". Step 3b (injury features) is later.
 - Step 2 (prediction log): design, append-only mode (release 094) and the baseline predictor with gates and tests (release 095) built. First job run done 2026-12-12 (gates pass, append-only on); it logged too far ahead (54,592 rows), so release 096 limits it to 2 days. Table dropped and rebuilt 2026-12-12 with the 2-day horizon: 1,576 rows for 25 games, 500 with tip-offs, gates pass. Next: confirm three consecutive daily runs add rows and pass, then Step 3 (`ml_features`).
 
+## Player matchup (docs/reviews/player-matchup/, owner direction 2026-12-16)
+- The ML track is paused until the owner resumes it.
+- Assignment 01, part 1 (release 105): the chosen player and game stay chosen. PR open. Next: part 2, one history request (last 5/10/20 and season average before the selected date), then part 3, the new main view.
+- Then 02 (similar players; centers almost never have enough peers with the proposed rule, and the effect is small), 03 (shot locations; play-by-play has coordinates and on-floor players for 2022 to 2027), 04 (research only).
+
 ## Predictions page story (owner request 2026-12-15, release 098)
 - Built (PR open): a headline sentence and a form line, a confidence word on each tile (steady, moderate, swingy, limited history), hot/cold tile shading, a Games filter (Total, Last 3, Last 5, Last 10) and a Where filter (All, Home, Away). Filters change the games shown, never the baseline. Not done, deliberately: the filter choice is not in the page address (the address helpers rebuild the address from team, player and opponent only).
 - Today's page "why" line DONE (release 099, PR open): one sentence per unplayed game, the offense with the biggest edge over the defense it meets, with real ranks, from season averages already on the page (no new table or grant).

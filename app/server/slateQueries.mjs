@@ -17,6 +17,19 @@ export const SLATE_SQL = `
   WHERE s.game_date = CAST(:date AS DATE) AND s.game_type = :gt
   ORDER BY s.game_id`
 
+// One game by its id, for the selected game a page link carries.
+export const GAME_SQL = `
+  SELECT game_id, game_date, home_tricode, away_tricode, game_type, is_final
+  FROM ${SLATE_TABLE}
+  WHERE game_id = :gid
+  LIMIT 1`
+
+/** Rows of GAME_SQL -> { id, date, home, away, gameType, isFinal }, or null when the schedule does not have the game. */
+export function mapGameInfo(rows) {
+  const r = rows[0]
+  return r ? { id: r[0], date: r[1], home: r[2], away: r[3], gameType: r[4], isFinal: r[5] === true || r[5] === 'true' } : null
+}
+
 // Each team's average points scored and allowed per game, over the games it has played in the newest season that has games of this
 // type (the season the slate shows). One row per team. A plain average of every game so far, however few there are.
 const LOG_TABLE = 'workspace.nba_v2_gold.team_game_log'

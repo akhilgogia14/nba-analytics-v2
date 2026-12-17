@@ -2,6 +2,10 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { fetchPlayerContext, fetchPlayerContextGames, fetchPlayers, fetchTeams } from './api.ts'
 import { CourtBackground } from './components/CourtBackground.tsx'
 import { PageSwitch } from './components/PageSwitch.tsx'
+import { SelectedGame } from './components/SelectedGame.tsx'
+import { keepPlayer, missingText } from './lib/selection.ts'
+import { useMovedPlayer } from './lib/useMovedPlayer.ts'
+import { useSelectedGame } from './lib/useSelectedGame.ts'
 import { TeamTabs } from './components/TeamTabs.tsx'
 import { COMPARISONS, MIN_TEAM_GAMES, applicableComparisons, difference, enoughGames, fmtDiff, fmtValue, nextGameFacts, orderComparisons, tooFewText } from './lib/context.ts'
 import { ContextGames } from './components/ContextGames.tsx'
@@ -144,7 +148,14 @@ export default function PlayersAdvancedPage() {
   const [attempt, setAttempt] = useState(0)
   const playerGames = useLazyLoad(`${playerId}:${gameType}`, () => fetchPlayerContextGames(playerId, gameType).then((r) => r.games))
 
+  const selected = useSelectedGame()
+  const moved = useMovedPlayer(team, teams, players, playerId, (t) => {
+    setTeam(t)
+    setPlayers(null)
+  })
   function chooseTeam(code: string) {
+    selected.clear() // the selected game and player belonged to the old team
+    moved.clearNotice()
     setTeam(code)
     setPlayers(null)
     setPlayerId('')
@@ -152,6 +163,7 @@ export default function PlayersAdvancedPage() {
     setError('')
   }
   function choosePlayer(id: string) {
+    moved.clearNotice()
     setPlayerId(id)
     setCtx(null)
     setError('')
@@ -186,7 +198,7 @@ export default function PlayersAdvancedPage() {
       .then((list) => {
         if (cancelled) return
         setPlayers(list)
-        setPlayerId((current) => (list.some((pl) => pl.id === current) ? current : (list[0]?.id ?? '')))
+        setPlayerId((current) => keepPlayer(current, list).playerId)
       })
       .catch((e) => !cancelled && setError(errorText(e)))
     return () => {
@@ -194,7 +206,7 @@ export default function PlayersAdvancedPage() {
     }
   }, [team, teams, gameType, attempt])
 
-  useEffect(() => rememberTeam('players', team, 'advanced', playerId), [team, playerId])
+  useEffect(() => rememberTeam('players', team, 'advanced', playerId, undefined, selected.gameId), [team, playerId, selected.gameId])
 
   const listed = !!playerId && !!players?.some((pl) => pl.id === playerId)
   useEffect(() => {
@@ -238,10 +250,10 @@ export default function PlayersAdvancedPage() {
             </div>
             <div className="text-[13px] text-(--muted)">How a player's games change with home or away, days of rest and back-to-backs</div>
           </div>
-          <PageSwitch page="players" team={team} />
+          <PageSwitch page="players" team={team} player={playerId} game={selected.gameId} />
         </header>
 
-        <TeamTabs view="advanced" page="players" team={team} player={playerId} />
+        <TeamTabs view="advanced" page="players" team={team} player={playerId} game={selected.gameId} />
 
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex max-w-80 min-w-56 flex-1 flex-col gap-1.5">
@@ -259,6 +271,7 @@ export default function PlayersAdvancedPage() {
             <span className={labelClass}>2. Player</span>
             <select className={selectClass} value={playerId} disabled={!players} onChange={(e) => choosePlayer(e.target.value)}>
               {!players && <option value="">Loading players...</option>}
+              {moved.absent && <option value={playerId}>Choose a player</option>}
               {players?.map((pl) => (
                 <option key={pl.id} value={pl.id}>
                   {pl.name}
@@ -278,7 +291,19 @@ export default function PlayersAdvancedPage() {
           </div>
         </div>
 
+        <SelectedGame
+          game={selected.game}
+          unavailable={selected.unavailable}
+          team={team}
+          opp=""
+          extra={selected.game && ctx?.next && selected.game.id !== ctx.next.id ? 'This page is about the next game, not the selected one.' : undefined}
+          switchTo={selected.game && ctx?.next && selected.game.id !== ctx.next.id ? { label: 'Select the next game instead', onClick: () => selected.choose(ctx.next!.id) } : undefined}
+          onClear={selected.clear}
+        />
+
         <div aria-live="polite" className="flex flex-col gap-3">
+          {moved.notice && <div className="rounded-xl border border-(--border) bg-(--panel) px-4 py-3 text-sm" role="status">{moved.notice}</div>}
+          {moved.missing && <div className="rounded-xl border border-(--warnBorder) bg-(--warnBg) px-4 py-3 text-sm text-(--warnText)" role="alert">{missingText(team)}</div>}
           {error && (
             <div className="flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-(--warnBorder) bg-(--warnBg) px-4 py-3 text-sm text-(--warnText)" role="alert">
               <span>{error}</span>
@@ -287,7 +312,7 @@ export default function PlayersAdvancedPage() {
               </button>
             </div>
           )}
-          {!error && !ctx && <div className="text-sm text-(--muted)">Loading... the database may be waking up, which can take up to a minute.</div>}
+          {!error && !ctx && !moved.absent && <div className="text-sm text-(--muted)">Loading... the database may be waking up, which can take up to a minute.</div>}
         </div>
 
         {ctx && (

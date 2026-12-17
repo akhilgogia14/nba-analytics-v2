@@ -1,3 +1,4 @@
+import type { GameInfo } from './lib/selection.ts'
 import type {
   FormResult, GameDetail, GameType, LogGame, Meetings, PlayerOption, Recent, LeagueAverages, Roster, DefenseLine, PlayerContext, PlayerContextGame, Season, Slate, Team, TeamContext, TeamContextGame, TeamDefense, TeamFormResult, TeamGame, TeamMeetings, TeamRanking,
 } from './types.ts'
@@ -40,6 +41,8 @@ export const fetchLeagueAverages = (type: GameType) => getJson<LeagueAverages>(`
 // ---- Today's games page ----
 export const fetchSlate = (date: string, type: GameType) =>
   getJson<Slate>(`/api/games?date=${encodeURIComponent(date)}&type=${type}`)
+
+export const fetchGame = (id: string) => getJson<GameInfo>(`/api/game/${encodeURIComponent(id)}`)
 
 // ---- Advanced stats tab (Teams) ----
 export const fetchTeamContext = (team: string, type: GameType) =>

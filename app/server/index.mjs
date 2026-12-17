@@ -9,7 +9,7 @@ import {
 import { LEAGUE_CONTEXT_SQL, NEXT_GAME_SQL, TEAM_CONTEXT_GAMES_SQL, TEAM_CONTEXT_SQL, mapBuckets, mapNextGame, mapTeamContextGames } from './contextQueries.mjs'
 import { LEAGUE_PLAYER_CONTEXT_SQL, PLAYER_CONTEXT_GAMES_SQL, PLAYER_CONTEXT_SQL, PLAYER_TEAM_SQL, mapPlayerBuckets, mapPlayerContextGames, mapPlayerTeam } from './playerContextQueries.mjs'
 import { DEFENSE_PLAYERS_SQL, LEAGUE_DEFENSE_SQL, TEAM_DEFENSE_SQL, mapDefense, mapDefensePlayers } from './defenseQueries.mjs'
-import { SLATE_AVERAGES_SQL, SLATE_SQL, mapSlate, validDate } from './slateQueries.mjs'
+import { GAME_SQL, SLATE_AVERAGES_SQL, SLATE_SQL, mapGameInfo, mapSlate, validDate } from './slateQueries.mjs'
 import {
   LEAGUE_SQL, RANKING_SQL, TEAM_FORM_SQL, TEAM_GAMES_SQL, TEAM_LOG_SQL, TEAM_MEETINGS_SQL, mapLeague, mapRanking, mapTeamForm, mapTeamGames, mapTeamLog, mapTeamMeetings,
 } from './teamQueries.mjs'
@@ -377,6 +377,19 @@ app.get('/api/games', async (req, res) => {
     )
   } catch (err) {
     fail(res, 'games on a date', err)
+  }
+})
+
+// One game of this season's schedule by id, for the selected game a page link carries. 404 when the schedule does not have it.
+app.get('/api/game/:gameId', async (req, res) => {
+  const { gameId } = req.params
+  if (!validGameId(gameId)) return res.status(400).json({ ok: false, error: 'Game id must be digits.' })
+  try {
+    const game = await cached(`game:${gameId}`, FIVE_MINUTES, async () => mapGameInfo(await sql(GAME_SQL, [{ name: 'gid', value: gameId, type: 'STRING' }])))
+    if (!game) return res.status(404).json({ ok: false, error: 'That game is not on this season\'s schedule.' })
+    res.json(game)
+  } catch (err) {
+    fail(res, 'one game', err)
   }
 })
 
