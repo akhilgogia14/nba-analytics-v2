@@ -50,7 +50,9 @@ def player_type(r):
         return "perimeter shooter (3PA share >= 50%)"
     if r.family == "G" and r.t_fga36 >= 17:
         return "high-volume guard (FGA/36 >= 17)"
-    return {"G": "other guard", "F": "wing / forward", "C": "center"}.get(r.family, "other (no position used)")
+    if r.family == "any":  # position not used: split by the player's own profile only
+        return "high-volume (FGA/36 >= 17)" if r.t_fga36 >= 17 else "other"
+    return {"G": "other guard", "F": "wing / forward", "C": "center"}.get(r.family, "other")
 
 
 def coverage(c, label):
@@ -121,6 +123,14 @@ def main():
     g3 = sp.add_priors(games, "first")
     loose = {**sp.PARAMS, "minutes": 8, "fga36": 6, "three_share": 0.25, "window": 99}
     report(sp.build_cases(g3, loose), g3, "EXPLORATORY: profile loosened (8 min, 6 FGA/36, 25 pts) and the whole season so far")
+    decided = {**sp.PARAMS, "minutes": 8, "fga36": 6, "three_share": 0.25}  # the owner's choice (2026-12-17): widened bands, role and profile only
+    gn = g3.assign(family="any")
+    for label, window in [("DECIDED RULE, last 20 games", 20), ("DECIDED RULE, whole season so far (the broader comparison)", 99)]:
+        c = sp.build_cases(gn, {**decided, "window": window}, use_family=False)
+        coverage(c, label)
+        c = c[c.season >= 2023]
+        print(f"share of cases that would say a direction (headline minimum met and |change| > 2 clustered errors): {(c.headline & (c.mean_pts.abs() > 2 * c.se_pts)).mean():.1%} of all cases, {(c.mean_pts.abs() > 2 * c.se_pts)[c.headline].mean():.1%} of those that meet the minimum")
+        report(c, None, label)
     league = g3[g3.usable & (g3.season >= 2023)]
     print(f"\nleague-wide change vs own prior 10 by venue: home {league[league.is_home].d_pts.mean():+.2f}, away {league[~league.is_home].d_pts.mean():+.2f}")
     tight = sp.build_cases(g3, {**sp.PARAMS, "minutes": 3.0})

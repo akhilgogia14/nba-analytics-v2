@@ -29,7 +29,7 @@ The brief asks for a reproducible prototype before anything is built. The result
 Leakage in `add_priors` and `build_cases` (windows strictly before the game, target excluded), the peer-rule boundaries, and whether the clustered error is right.
 
 ## Open questions for the owner
-The four decisions at the end of `docs/similar-players-prototype.md`.
+Answered 2026-12-17 (widened bands, direction only beyond two clustered errors, no position label, 20-game line plus a labelled whole-season line); numbers for that rule and the production plan are at the end of `docs/similar-players-prototype.md`. Waiting for approval of the plan.
 
 ## Owner walkthrough
 Nothing changes on screen. I tried the proposed way of finding "players like him" on three past seasons. As written it finds enough comparable games for only about 1 in 70 players, and for centers almost never. Loosening the match makes it work for most players, but then the answer is mostly chance and does not repeat from one season to the next for the same defense. So the page, if we build it, should show how many games it is based on and say "no clear difference" most of the time. The note lists four choices for you.
