@@ -13,7 +13,7 @@ Written by Claude Code, refreshed 2026-11-16 (items 28 to 35 are current; older 
 
 ## Player matchup (docs/reviews/player-matchup/, owner direction 2026-12-16)
 - The ML track is paused until the owner resumes it.
-- Assignment 01, part 1 (release 105): DONE, merged (PR #131). Part 2 (release 106): DONE, merged (PR #132). Part 3 (release 107): DONE, merged (PR #133). **Assignment 02 prototype (release 108): PR open; findings in `docs/similar-players-prototype.md`. Owner decided 2026-12-17 (widened bands, no position label, two-error rule, 20-game line plus whole-season line). Production plan in the note, waiting for the owner's approval (it needs a new gold table and a grant).** Then 03 (read-only shot-location audit), 04 (research only).
+- Assignment 01, part 1 (release 105): DONE, merged (PR #131). Part 2 (release 106): DONE, merged (PR #132). Part 3 (release 107): DONE, merged (PR #133). **Assignment 02 prototype (release 108): PR open; findings in `docs/similar-players-prototype.md`. Owner decided 2026-12-17 (widened bands, no position label, two-error rule, 20-game line plus whole-season line). Production plan approved 2026-12-18. **Step 1 (release 109): gold `player_game_priors` built and tested locally, PR open; the job builds it after merge, then the app SELECT grant (statement shown first), then step 2 (the route) and step 3 (the section).** Then 03 (read-only shot-location audit), 04 (research only).
 - Then 02 (similar players; centers almost never have enough peers with the proposed rule, and the effect is small), 03 (shot locations; play-by-play has coordinates and on-floor players for 2022 to 2027), 04 (research only).
 
 ## Predictions page story (owner request 2026-12-15, release 098)

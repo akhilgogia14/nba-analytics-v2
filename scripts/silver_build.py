@@ -58,6 +58,7 @@ TABLES = {
     "predictions": {"key": ["person_id", "game_id", "stat", "model_version", "made_at"], "layer": "gold", "python": "gold_predictions", "append_only": True},
     "player_season_position": {"key": ["person_id", "season"], "layer": "gold", "python": "gold_player_season_position"},
     "ml_features": {"key": ["person_id", "game_id"], "layer": "gold", "python": "gold_ml_features"},
+    "player_game_priors": {"key": ["person_id", "game_id"], "layer": "gold", "python": "gold_player_game_priors"},
 }
 MAX_DELETE_FRACTION = 0.01
 MAX_EXAMPLES = 5
