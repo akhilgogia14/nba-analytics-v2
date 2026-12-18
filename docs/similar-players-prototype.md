@@ -38,7 +38,7 @@ What limits it (share passing when one part is loosened): without the three-poin
 - A widened rule reaches most players, but then the result is mostly chance and does not repeat for a defense. Presented as a plain descriptive line ("players like him scored 1.2 below their recent average in 17 games against DEN") it is true, but readers will take it as a defensive trait, which the data does not support.
 - So the page should show the sample and the uncertainty with the number, and should say **"no clear difference"** unless the difference is more than two clustered errors from zero, and should say it describes the past 20 games only.
 
-## Decisions for the owner
+## Decisions for the owner (answered 2026-12-17, see the next section)
 1. **Which peer rule?** (a) keep the proposed rule and accept "Too few comparable games" for most players; (b) widened bands plus the whole season so far (my recommendation: 8 minutes, 6 FGA/36, 25 points of three-point share, same role, same position family; disclosed on the page and stated as a starting choice); (c) drop the filters and compare all same-role players (simplest, coverage highest, least "similar").
 2. **Headline wording.** Direction ("below", "above") only beyond two clustered errors; otherwise "No clear difference". Agree?
 3. **Position policy.** Use the roster label for the season when there is one (disclosed as a label written after the fact), role-and-profile only when none. Or role-and-profile only everywhere? (Centers are the weak spot either way: 29% under the widened rule.)
@@ -48,3 +48,28 @@ What limits it (share passing when one part is loosened): without the three-poin
 - Shot-location (rim share) dimension: waits for assignment 03.
 - Pace and venue-matched sensitivity; whole-game resampling beyond the clustered error (the clustered error was used for all 69,186 cases; a bootstrap was not run).
 - No production table, route or screen: the brief says prototype first, and the production design depends on decision 1.
+
+## Owner decisions (2026-12-17) and the numbers for the rule as decided
+1. **Peer rule:** widened bands. Same usual role (started at least 5 of the prior 10), within 8 minutes, 6 FGA per 36 and 25 points of three-point attempt share, each from the prior 10 appearances only.
+2. **Headline wording:** a direction ("above", "below") only when the change is more than two clustered errors from zero; otherwise "No clear difference". Below the minimum (15 player-games, 8 players, 8 games): "Too few comparable games".
+3. **Position:** **no position label is used.** Role and profile only, everywhere. This also removes the use of a roster label written after the fact.
+4. **Windows:** two lines are shown: the opponent's **last 20 games** (the default) and, labelled as broader, the **whole season so far**. Each line applies the minimum and the two-error rule on its own. (My reading of "sure": the 20-game line is not replaced by the broader one.)
+
+Results on tuning seasons (74,716 target appearances, `scripts/analysis/similar_players.py`, "DECIDED RULE"):
+
+| | Last 20 games | Whole season so far |
+|---|---|---|
+| Meets the minimum | 74.6% | 83.7% |
+| Typical peer player-games / players / games | 30 / 26 / 16 | 55 / 42 / 30 |
+| Meets the minimum: high-volume / low-minute / perimeter shooter / other | 80% / 67% / 79% / 74% | 86% / 81% / 85% / 84% |
+| Would say a direction (of all cases) | 8.8% | 12.2% |
+| Peer mean change: sd vs chance noise | 1.28 vs 1.02 | 1.05 vs 0.77 |
+| Defense-specific part, season to next season (bench / starter, about 60 pairs, standard error 0.13) | +0.33 / +0.16 | +0.28 / +0.16 |
+| Correlation with the target's own next change | +0.07 | +0.07 |
+
+Reading it: coverage is now good for every profile type (centers can no longer be singled out because no position is used). Most matchups will read "No clear difference", which is the honest result: about 9% to 12% show a direction, against about 5% expected from chance alone. The repeat from season to season is weakly positive (up to about 2.5 standard errors for bench players, near zero for starters), a bit better than the position-based version but not enough to call it a defensive trait. The page should say it describes what happened, not what will happen. The league-wide change against a player's own prior 10 is -0.20 for starters and +0.22 for bench, so the page also shows the change for everyone else against the same defense on the same dates.
+
+## Production plan (for the owner's approval; nothing built yet)
+- **One new gold table** `player_game_priors` (PySpark "Python table", `scripts/gold_player_game_priors.py`): one row per played regular-season appearance, key (game_id, person_id), with the prior-10 profile and baselines built after filtering to regular-season games (starts of the 10, minutes, FGA/36, three-point share, prior-10 averages of points, made threes, FGA, 3PA, minutes, assists, rebounds, and how many of the 10 came from an earlier season). Gates: unique key, no future games in a window, regular season only, counts match an independent SQL recomputation; warnings and corrupted-copy checks as for every gold table. This is a live table change and a new grant for the app, so it **needs the owner's separate approval** when I get there.
+- **One new read-only app route** (`/api/players/:id/similar?opp=&before=&window=`) running the peer rule against that table in SQL, returning the peer list with selection reasons, counts, means, the clustered error and the everyone-else comparison.
+- **One new section on the Players view** (the space assignment 01 reserved): the two lines, and the peer list behind a "Show the peers" button.
