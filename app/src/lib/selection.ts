@@ -26,5 +26,23 @@ export function gameNotes(game: GameInfo, team: string, opp: string): string[] {
   return []
 }
 
+/** The label for an opponent picked by hand when no game is selected, so it is not read as the next game. '' when there is nothing to say. */
+export function comparisonText(opp: string, gameOpp: string): string {
+  if (!opp || opp === gameOpp) return ''
+  return `Comparison: you chose ${teamLabel(opp)}. ${gameOpp ? `The next game is against ${teamLabel(gameOpp)}.` : 'This is not a scheduled game.'}`
+}
+
 export const movedText = (name: string, team: string): string => `${name} is on ${teamLabel(team)} now, so the page moved to that team.`
 export const missingText = (team: string): string => `The player in this link is not on the ${teamLabel(team)} list for these games. Choose a player above.`
+
+export type MatchupGame = { id: string; date: string; home: string; away: string }
+
+/**
+ * Which game the page is about, and the date its numbers stop before. A selected game counts when the player's team plays in it, or
+ * when it is already over (the numbers as of that day). Otherwise the team's next game. With neither there is no cutoff.
+ */
+export function matchupFor(selected: GameInfo | null, team: string, next: { id: string; date: string; opp: string; isHome: boolean | null } | null): { game: MatchupGame | null; isSelected: boolean; before: string } {
+  if (selected && (opponentIn(selected, team) || selected.isFinal)) return { game: selected, isSelected: true, before: selected.date }
+  const game = next ? { id: next.id, date: next.date, home: next.isHome ? team : next.opp, away: next.isHome ? next.opp : team } : null
+  return { game, isSelected: false, before: game?.date ?? '' }
+}

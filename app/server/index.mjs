@@ -115,6 +115,21 @@ app.get('/api/players/:id/form', async (req, res) => {
   }
 })
 
+// The team's next regular-season game, for the matchup shown when no game was selected.
+app.get('/api/teams/:team/next-game', async (req, res) => {
+  const { team } = req.params
+  if (!validTeam(team)) return res.status(400).json({ ok: false, error: 'Team must be three capital letters.' })
+  try {
+    res.json(
+      await cached(`next:${team}`, FIVE_MINUTES, async () => ({
+        next: mapNextGame(await sql(NEXT_GAME_SQL, [{ name: 'team', value: team, type: 'STRING' }, { name: 'gt', value: 'regular-season', type: 'STRING' }])),
+      })),
+    )
+  } catch (err) {
+    fail(res, 'next game', err)
+  }
+})
+
 // Every player of this season with their team, so a player can be looked up without knowing the team.
 app.get('/api/players', async (_req, res) => {
   try {
